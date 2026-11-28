@@ -602,6 +602,7 @@
 	"tae_jimothy_armor",
 	"tae_frenk_armor",
 	"tae_foxx_armor",
+	"tae_trimm_armor",
 	"tae_galaxy_armor",
 	"tae_juno_armor",
 	"tae_juno_helmet",
