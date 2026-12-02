@@ -63,6 +63,8 @@ class CfgMagazines {
 		class ACE_Triggers;
 	};
 	class TAE_DetPack: 3AS_DetPack {
+		scope = 2;
+		scopeArsenal = 2;
 		displayName = "[TAE] Detonator Pack";
 		ammo = "TAE_DetPack_Ammo";
 		class ACE_Triggers: ACE_Triggers {
@@ -98,6 +100,13 @@ class CowsSlot;
 class PointerSlot;
 
 class CfgWeapons {
+	class Default;
+	class Put: Default {
+		class PutMuzzle;
+		class 3AS_DetPackMuzzle: PutMuzzle {
+			magazines[] += {"TAE_DetPack"};
+		};
+	};
 	class knd_amban_F;
 	class knd_amban_old_F: knd_amban_F {
 		class WeaponSlotsInfo;

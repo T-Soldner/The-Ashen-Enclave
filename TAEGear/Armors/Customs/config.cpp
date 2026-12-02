@@ -424,7 +424,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Nova";
-		displayName = "House Karr Medium Armor (Foundling)";
+		displayName = "Medium Armor (Foundling)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\Traditional\MED_Armor_FND_co.paa",
@@ -444,7 +444,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Nova";
-		displayName = "House Karr Medium Armor (Mandalorian Recruit)";
+		displayName = "Medium Armor (Mandalorian Recruit)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\Traditional\MED_Armor_Rec_co.paa",
@@ -464,7 +464,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Nova";
-		displayName = "House Karr Medium Armor (Mandalorian Apprentice)";
+		displayName = "Medium Armor (Mandalorian Apprentice)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\Traditional\MED_Armor_App_co.paa",
@@ -484,7 +484,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Nova";
-		displayName = "House Karr Medium Armor (Mandalorian)";
+		displayName = "Medium Armor (Mandalorian)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\Traditional\MED_Armor_Mando_co.paa",
@@ -504,7 +504,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Nova";
-		displayName = "House Karr Medium Armor (Mandalorian Veteran)";
+		displayName = "Medium Armor (Mandalorian Veteran)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\Traditional\MED_Armor_Vet_co.paa",
@@ -525,7 +525,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Edonn";
-		displayName = "House Karr Nite Owl Armor (Foundling)";
+		displayName = "Nite Owl Armor (Foundling)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\NiteOwl\NITE_Armor_FND_co.paa",
@@ -545,7 +545,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Edonn";
-		displayName = "House Karr Nite Owl Armor (Mandalorian Recruit)";
+		displayName = "Nite Owl Armor (Mandalorian Recruit)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\NiteOwl\NITE_Armor_MR_co.paa",
@@ -565,7 +565,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Edonn";
-		displayName = "House Karr Nite Owl Armor (Mandalorian Apprentice)";
+		displayName = "Nite Owl Armor (Mandalorian Apprentice)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\NiteOwl\NITE_Armor_MA_co.paa",
@@ -585,7 +585,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Edonn";
-		displayName = "House Karr Nite Owl Armor (Mandalorian)";
+		displayName = "Nite Owl Armor (Mandalorian)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\NiteOwl\NITE_Armor_MM_co.paa",
@@ -605,7 +605,7 @@ class CfgWeapons {
 		scopeArsenal = 2;
 		scopeCurator = 2;
 		author = "Edonn";
-		displayName = "House Karr Nite Owl Armor (Mandalorian Veteran)";
+		displayName = "Nite Owl Armor (Mandalorian Veteran)";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\HouseKarr\NiteOwl\NITE_Armor_MV_co.paa",

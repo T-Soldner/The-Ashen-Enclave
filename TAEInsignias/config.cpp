@@ -10,7 +10,7 @@ class CfgPatches {
 
 class CfgUnitInsignia {
 	class TAE_Insignia_Acklay {
-		displayName = "House Karr Acklay";
+		displayName = "Acklay";
 		author = "Edonn";
 		texture = "\TAEInsignias\data\Acklay_logo_ca.paa";
 		textureVehicle = "";
@@ -26,7 +26,7 @@ class CfgUnitInsignia {
 	};
 
 	class TAE_Insignia_Rook {
-		displayName = "House Karr Rook";
+		displayName = "Rook";
 		author = "Edonn";
 		texture = "\TAEInsignias\data\Rook_logo_ca.paa";
 		textureVehicle = "";

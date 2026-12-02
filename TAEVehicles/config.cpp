@@ -5,6 +5,7 @@ class CfgPatches {
 		requiredAddons[] = {
 			"A3_Data_F_Loadorder",
 			"3AS_Vwing",
+			"3AS_Rebel_Heli_Aegis_C",
 			"3AS_Rebel_Armor_PX10",
 			"ace_cargo",
 			"ace_missileguidance",
@@ -33,6 +34,7 @@ class CfgPatches {
 			"TAE_CPH_Speeder",
 			"TAE_PX10_R3",
 			"TAE_VWing",
+			"TAE_Aegis_Carrier",
 			"TAE_KomrkFighter_Transport",
 			"TAE_Skycat_Transport",
 			"TAE_Z98_Headhunter",
@@ -625,6 +627,51 @@ class DefaultVehicleSystemsDisplayManagerLeft;
 class DefaultVehicleSystemsDisplayManagerRight;
 
 class CfgVehicles {
+	class 3AS_Aegis_Carrier_F;
+	class TAE_Aegis_Carrier: 3AS_Aegis_Carrier_F {
+		scope = 2;
+		scopeCurator = 2;
+		displayName = "Aegis/C Carrier";
+		faction = "TAE_Faction_HouseKarr";
+		editorSubcategory = "TAE_EdSubcat_HouseKarr_Aircraft";
+		side = 2;
+		crew = "TAE_Unit_Pilot";
+		typicalCargo[] = {"TAE_Unit_Pilot"};
+		hiddenSelectionsTextures[] = {
+			"\TAEVehicles\data\aegis\house_karr_exterior_co.paa",
+			"\3as\3as_rebel_heli\aegis_c\data\camo_aegis_c_interior_co.paa"
+		};
+		textureList[] = {"TAE_HouseKarr", 1};
+		class TextureSources {
+			class TAE_HouseKarr {
+				displayName = "House Karr";
+				textures[] = {
+					"\TAEVehicles\data\aegis\house_karr_exterior_co.paa",
+					"\3as\3as_rebel_heli\aegis_c\data\camo_aegis_c_interior_co.paa"
+				};
+				factions[] = {"TAE_Faction_HouseKarr"};
+			};
+		};
+		class Library {
+			libTextDesc = "House Karr vehicle transport.";
+		};
+		class VehicleTransport {
+			class Carrier {
+				cargoBayDimensions[] = {"Limit1", "limit2"};
+				disableHeightLimit = 1;
+				maxLoadMass = 82000;
+				cargoAlignment[] = {"center", "front"};
+				cargoSpacing[] = {0.35, 0.55, 0};
+				exits[] = {"ramp_exit"};
+				unloadingInterval = 2;
+				loadingDistance = 10;
+				loadingAngle = 60;
+				parachuteClassDefault = "B_Parachute_02_F";
+				parachuteHeightLimitDefault = 50;
+			};
+		};
+	};
+
 	class Tank;
 	class Tank_F: Tank {
 		class Turrets {
@@ -642,7 +689,7 @@ class CfgVehicles {
 	class TAE_PKV5_Cannon: B_PKV5_MMTS_Cannon_F {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr PK-V5/B (Mass Driver)";
+		displayName = "PK-V5/B (Mass Driver)";
 		author = "Kharak and Hataaylir";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Armored";
@@ -680,7 +727,7 @@ class CfgVehicles {
 		};
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr PK-V5/M (Multi-Purpose)";
+		displayName = "PK-V5/M (Multi-Purpose)";
 		author = "Kharak and Hataaylir";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Armored";
@@ -703,7 +750,7 @@ class CfgVehicles {
 	class TAE_PKV5_MLRS: B_PKV5_MMTS_MLRS_F {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr PK-V5/R (MLRS)";
+		displayName = "PK-V5/R (MLRS)";
 		author = "Kharak and Hataaylir";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Armored";
@@ -726,7 +773,7 @@ class CfgVehicles {
 	class TAE_PKV5_Mortar: B_PKV5_MMTS_Mortar_F {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr PK-V5/S (Siege Mortar)";
+		displayName = "PK-V5/S (Siege Mortar)";
 		author = "Kharak and Hataaylir";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Armored";
@@ -759,7 +806,7 @@ class CfgVehicles {
 		};
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr PK-V5/A (Anti-Air)";
+		displayName = "PK-V5/A (Anti-Air)";
 		author = "Kharak and Hataaylir";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Armored";
@@ -782,7 +829,7 @@ class CfgVehicles {
 	class TAE_Acklay_LIU: JMSLLTE_B_veh_LIUSt_imp_F {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Acklay LIU";
+		displayName = "Acklay LIU";
 		author = "JMax (original vehicle), Jimothy (Acklay textures)";
 		faction = "TAE_Faction_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Speeders";
@@ -813,7 +860,7 @@ class CfgVehicles {
 	class TAE_CPH_Speeder: knd_vehicles_imperial_cph {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr C-PH Patrol Speeder Bike";
+		displayName = "C-PH Patrol Speeder Bike";
 		// Increase low-speed steering angle; compensate the 100 km/h limit below.
 		turnCoef = 3;
 		enginePower = 632.5;
@@ -963,7 +1010,7 @@ class CfgVehicles {
 				class presets {
 					class Empty { displayName = "Empty"; attachment[] = {}; };
 					class Default {
-						displayName = "House Karr Mixed";
+						displayName = "Mixed";
 						attachment[] = {"TAE_Komrk_mag_Typhoon", "TAE_Komrk_mag_Typhoon", "TAE_Komrk_mag_Hammers", "TAE_Komrk_mag_Hammers", "mti_armoury_mag_Smart_Bomb_Mag_Light", "mti_armoury_mag_Smart_Bomb_Mag_Light"};
 					};
 				};
@@ -974,7 +1021,7 @@ class CfgVehicles {
 		airBrakeFrictionCoef = 60;
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr V-wing Starfighter";
+		displayName = "V-wing Starfighter";
 		author = "3rd Army Studios, MokTech Industries and Edonn";
 		side = 2;
 		faction = "TAE_Faction_HouseKarr";
@@ -1044,7 +1091,7 @@ class CfgVehicles {
 		};
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr BARC Speeder";
+		displayName = "BARC Speeder";
 		maxSpeed = 160;
 		class Sounds: Sounds {
 			// Upstream high-RPM layers have empty samples. Crossfade in a
@@ -1135,7 +1182,7 @@ class CfgVehicles {
 		scopeCurator = 2;
 		flaps = 0;
 		flapsFrictionCoef = 0;
-		displayName = "House Karr Delta-7 ""Ashwing""";
+		displayName = "Delta-7 ""Ashwing""";
 		displayNameShort = "Delta-7 ""Ashwing""";
 		hiddenSelectionsTextures[] = {
 			"\TAEVehicles\data\delta7\DEL7_Hull_Purple_DarkRed_co.paa",
@@ -1343,7 +1390,7 @@ class CfgVehicles {
 		};
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Kom'rk-Class Fighter Transport";
+		displayName = "Kom'rk-Class Fighter Transport";
 		author = "House Kandosii and Hondo";
 
 		side = 2;
@@ -1521,7 +1568,7 @@ class CfgVehicles {
 					};
 
 					class Default {
-						displayName = "House Karr Default";
+						displayName = "Default";
 						attachment[] = {
 							"",
 							"TAE_Komrk_mag_Typhoon",
@@ -1799,7 +1846,7 @@ class CfgVehicles {
 		};
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr SKYCAT/I Transport";
+		displayName = "SKYCAT/I Transport";
 		author = "House Kandosii";
 
 		side = 2;
@@ -1883,7 +1930,7 @@ class CfgVehicles {
 					};
 
 					class Default {
-						displayName = "House Karr Default";
+						displayName = "Default";
 						attachment[] = {
 							"TAE_Skycat_mag_MPR10",
 							"TAE_Skycat_mag_MPR10",
@@ -1959,7 +2006,7 @@ class CfgVehicles {
 		reportOwnPosition = 1;
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Z-98 Interceptor";
+		displayName = "Z-98 Interceptor";
 		author = "Legion Studios and Hondo";
 
 		side = 2;
@@ -2115,7 +2162,7 @@ class CfgVehicles {
 					};
 
 					class Default {
-						displayName = "House Karr Default";
+						displayName = "Default";
 						attachment[] = {
 							"",
 							"",

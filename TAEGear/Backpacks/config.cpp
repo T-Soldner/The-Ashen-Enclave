@@ -1,10 +1,22 @@
 #include "arsenal_macros.hpp"
 
+#define TAE_EJT4_FLIGHT \
+	jen_jetpacks_core_isJetpack = 1; \
+	jen_jetpacks_core_acceleration = 1.71; \
+	jen_jetpacks_core_drag = 5.5; \
+	jen_jetpacks_core_fuelCoef = 1.25; \
+	jen_jetpacks_core_heatCoef = 0.75; \
+	jen_jetpacks_core_coolCoef = 0.5; \
+	jen_jetpacks_core_ascensionCoef = 0.9; \
+	jen_jetpacks_core_jumpCoef = 1; \
+	jen_jetpacks_core_fuelCapacity = 220; \
+	jen_jetpacks_core_strafeCoef = 0.45;
+
 class CfgPatches {
 	class TAEGear_Backpacks {
 		addonRootClass = "TAEGear";
 		requiredVersion = 1.60;
-		requiredAddons[] = { "jen_jetpacks_core", "knd_jetpacks", "knd_rotarycanon", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
+		requiredAddons[] = { "jen_jetpacks_core", "jen_jetpacks_compat_ace", "cjetpack_main", "ace_interact_menu", "knd_jetpacks", "knd_rotarycanon", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
 		units[] = { 
 			"tae_jetpack_Z6",
 			"tae_jetpack_z12",
@@ -27,6 +39,18 @@ class CfgPatches {
 			"tae_nova_Z6"
 		};
 		weapons[] = { };
+	};
+};
+
+class CfgFunctions {
+	class TAE {
+		class JetpackFuel {
+			file = "TAEGear\Backpacks\functions";
+			class centuriosFuelCanAmount {};
+			class refuelCenturiosFromCan {};
+			class initCenturiosFuelCan { postInit = 1; };
+			class initCenturiosFuelHud { postInit = 1; };
+		};
 	};
 };
 
@@ -246,6 +270,16 @@ class XtdGearInfos {
 };
 
 class CfgVehicles {
+	class Man;
+	class CAManBase: Man {
+		class ACE_SelfActions {
+			class ACE_Equipment {
+				class jen_jetpacks_compat_ace_refuelParent {
+					condition = "([_player] call jen_jetpacks_core_fnc_hasJetpack) && {[_player] call jen_jetpacks_compat_ace_fnc_canRefuel}";
+				};
+			};
+		};
+	};
 	class Bag_Base;
 	class KND_RotaryBackpack;
 	class tae_jetpack : Bag_Base {
@@ -258,27 +292,24 @@ class CfgVehicles {
 	};
 	
 	// Base Jetpacks
-	class tae_jetpack_JT13 : tae_jetpack {
-		displayName = "House Karr JT-13 Jetpack";
+	class tae_jetpack_centurios_base : tae_jetpack {
+		jen_jetpacks_core_isJetpack = 0;
+		CJETPACK_isJetpack = 1;
+		CJETPACK_fuelCapacityCoef = 0.1;
+		CJETPACK_heatTimeCoef = 0.5;
+	};
+	class tae_jetpack_JT13 : tae_jetpack_centurios_base {
+		displayName = "JT-13 Jetpack";
 		scope = 2;
 		picture = "\knd_jetpacks\data\JT13_icon_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\jt13\jt13.p3d";
 		hiddenselections[] = {"camo1"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\jt13\camo1_co.paa"};
-		maximumload = 160;
-		jen_jetpacks_core_acceleration = 4;
-		jen_jetpacks_core_drag = 4.5;
-		jen_jetpacks_core_fuelCoef = 3.5;
-		jen_jetpacks_core_heatCoef = 2.2;
-		jen_jetpacks_core_coolCoef = 1.5;
-		jen_jetpacks_core_ascensionCoef = 1.3;
-		jen_jetpacks_core_jumpCoef = 1.2;
-		jen_jetpacks_core_fuelCapacity = 104;
-		jen_jetpacks_core_strafeCoef = 1;
+		maximumload = 200;
 	};
 	class tae_jetpack_JT13_LR : tae_jetpack_JT13 {
-		displayName = "House Karr JT-13 LR Jetpack";
+		displayName = "JT-13 LR Jetpack";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\jt13RTO\jt13RTO.p3d";
 		hiddenselections[] = {"camo1"};
@@ -290,27 +321,18 @@ class CfgVehicles {
 		tf_range = 30000;
 		tf_subtype = "digital_lr";
 	};
-	class tae_jetpack_JT12 : tae_jetpack {
-		displayName = "House Karr JT-12 Jetpack";
+	class tae_jetpack_JT12 : tae_jetpack_centurios_base {
+		displayName = "JT-12 Jetpack";
 		scope = 2;
 		picture = "\knd_jetpacks\data\JT12_icon_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\jt12\jt12.p3d";
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"\knd_jetpacks\data\jt12\rocket_co.paa","\knd_jetpacks\data\jt12\pack_co.paa"};
-		maximumload = 240;
-		jen_jetpacks_core_acceleration = 2.5;
-		jen_jetpacks_core_drag = 5;
-		jen_jetpacks_core_fuelCoef = 2.5;
-		jen_jetpacks_core_heatCoef = 1.8;
-		jen_jetpacks_core_coolCoef = 1;
-		jen_jetpacks_core_ascensionCoef = 1.1;
-		jen_jetpacks_core_jumpCoef = 1;
-		jen_jetpacks_core_fuelCapacity = 120;
-		jen_jetpacks_core_strafeCoef = 0.7;
+		maximumload = 200;
 	};
 	class tae_jetpack_JT12_LR : tae_jetpack_JT12 {
-		displayName = "House Karr JT-12 LR Jetpack";
+		displayName = "JT-12 LR Jetpack";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\jt12RTO\jt12RTO.p3d";
 		hiddenselections[] = {"rocket","pack"};
@@ -323,7 +345,7 @@ class CfgVehicles {
 		tf_subtype = "digital_lr";
 	};
 	class tae_jetpack_MSEJT4 : KND_RotaryBackpack {
-		displayName = "House Karr MS-EJT4 Jetpack";
+		displayName = "MS-EJT4 Jetpack";
 		scope = 2;
 		picture = "\knd_rotary\data\backpack_picture_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
@@ -333,20 +355,12 @@ class CfgVehicles {
 			"\knd_rotary\backpack\rotarybackpack_co.paa",
 			"\knd_rotary\backpack\rotarybackpack_co.paa"
 		};
-		maximumload = 320;
+		maximumload = 300;
 		mass = 60;
-		jen_jetpacks_core_acceleration = 1.71;
-		jen_jetpacks_core_drag = 5.5;
-		jen_jetpacks_core_fuelCoef = 1.25;
-		jen_jetpacks_core_heatCoef = 0.75;
-		jen_jetpacks_core_coolCoef = 0.5;
-		jen_jetpacks_core_ascensionCoef = 0.9;
-		jen_jetpacks_core_jumpCoef = 1;
-		jen_jetpacks_core_fuelCapacity = 220;
-		jen_jetpacks_core_strafeCoef = 0.45;
+		TAE_EJT4_FLIGHT
 	};
 	class tae_jetpack_MSEJT4_LR : tae_jetpack_MSEJT4 {
-		displayName = "House Karr MS-EJT4 LR Jetpack";
+		displayName = "MS-EJT4 LR Jetpack";
 		tf_dialog = "JLTS_clone_rto_radio_dialog";
 		tf_dialogUpdate = "call TFAR_fnc_updateLRDialogToChannel;";
 		tf_encryptionCode = "tf_independent_radio_code";
@@ -354,61 +368,35 @@ class CfgVehicles {
 		tf_range = 30000;
 		tf_subtype = "digital_lr";
 	};
-	class tae_jetpack_Z6 : tae_jetpack {
-		displayName = "House Karr Z-6 Jetpack";
+	class tae_jetpack_Z6 : tae_jetpack_centurios_base {
+		displayName = "Z-6 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "knd_jetpacks\data\z6\z6_final.p3d";
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z6\Rocket_co.paa","knd_jetpacks\data\Z6\pack_co.paa"};
-		maximumload = 176;
-		jen_jetpacks_core_acceleration = 3.4;
-		jen_jetpacks_core_drag = 6.25;
-		jen_jetpacks_core_fuelCoef = 5.5;
-		jen_jetpacks_core_heatCoef = 3.2;
-		jen_jetpacks_core_coolCoef = 1.3;
-		jen_jetpacks_core_ascensionCoef = 1.15;
-		jen_jetpacks_core_jumpCoef = 1.1;
-		jen_jetpacks_core_fuelCapacity = 96;
-		jen_jetpacks_core_strafeCoef = 0.8;
+		maximumload = 250;
 		knd_isRocketJetpack = 1;
 	};
-	class tae_jetpack_z12 : tae_jetpack {
-		displayName = "House Karr Z-12 Jetpack";
+	class tae_jetpack_z12 : tae_jetpack_centurios_base {
+		displayName = "Z-12 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "knd_jetpacks\data\z12\pack.p3d";
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z12\Rocket_co.paa","knd_jetpacks\data\Z12\pack_co.paa"};
-		maximumload = 224;
-		jen_jetpacks_core_acceleration = 2.2;
-		jen_jetpacks_core_drag = 5.5;
-		jen_jetpacks_core_fuelCoef = 3.5;
-		jen_jetpacks_core_heatCoef = 2.2;
-		jen_jetpacks_core_coolCoef = 1;
-		jen_jetpacks_core_ascensionCoef = 1;
-		jen_jetpacks_core_jumpCoef = 0.9;
-		jen_jetpacks_core_fuelCapacity = 111;
-		jen_jetpacks_core_strafeCoef = 0.55;
+		maximumload = 250;
 		knd_isRocketJetpack = 1;
 	};
 	class tae_jetpack_Z4 : tae_jetpack {
-		displayName = "House Karr Z-4 Jetpack";
+		displayName = "Z-4 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\PV\pissviszla.p3d";
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"\knd_jetpacks\data\PV\rocket_co.paa","\knd_jetpacks\data\PV\pack_co.paa"};
-		maximumload = 256;
-		jen_jetpacks_core_acceleration = 1.44;
-		jen_jetpacks_core_drag = 6;
-		jen_jetpacks_core_fuelCoef = 1.5;
-		jen_jetpacks_core_heatCoef = 1;
-		jen_jetpacks_core_coolCoef = 1.3;
-		jen_jetpacks_core_ascensionCoef = 0.8;
-		jen_jetpacks_core_jumpCoef = 0.9;
-		jen_jetpacks_core_fuelCapacity = 200;
-		jen_jetpacks_core_strafeCoef = 0.3;
+		maximumload = 300;
+		TAE_EJT4_FLIGHT
 		knd_isRocketJetpack = 1;
 	};
 	

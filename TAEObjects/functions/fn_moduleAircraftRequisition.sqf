@@ -25,7 +25,7 @@ if (isServer) then {
     private _repairOnly = _mode == 2;
     private _classes = if (_repairOnly) then {[]} else {parseSimpleArray (_logic getVariable ["Aircraft", "[]"])};
     if (!_repairOnly && {_classes isEqualTo []}) then {
-        _classes = ["TAE_KomrkFighter_Transport", "TAE_Skycat_Transport", "TAE_Z98_Headhunter"];
+        _classes = ["TAE_KomrkFighter_Transport", "TAE_Skycat_Transport", "TAE_Z98_Headhunter", "TAE_Aegis_Carrier"];
     };
     private _valid = [];
     {

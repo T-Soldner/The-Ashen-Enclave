@@ -52,7 +52,9 @@ class CfgPatches {
 			"TAE_Poster_HangInThere",
 			"TAE_Restricted_Arsenal_Box",
 			"TAE_Restricted_Arsenal_Locker",
+			"TAE_Full_Restricted_Arsenal_Box",
 			"TAE_Specialization_Gonk_Droid",
+			"TAE_Specialization_Service_Gonk_Droid",
 			"TAE_Medical_Droid",
 			"TAE_Ammo_Crate",
 			"TAE_AT_Crate",
@@ -94,7 +96,7 @@ class CfgPatches {
 
 class CfgEditorCategories {
 	class TAE_EdCat_HouseKarr {
-		displayName = "[TAE] House Karr Objects";
+		displayName = "[TAE] Objects";
 	};
 };
 
@@ -151,6 +153,11 @@ class CfgFunctions {
 			class fullHealPlayer {};
 			class initRestrictedArsenal {};
 			class getArsenalItems {};
+			class specializationCatalog {};
+			class getSpecializationArsenalItems {};
+			class openSpecializationArsenal {};
+			class initSpecializations { postInit = 1; };
+			class showSpecializations {};
 			class initAmmoCrate {};
 			class setPlayerPermissions {};
 		};
@@ -189,6 +196,11 @@ class Extended_Init_EventHandlers {
 		};
 	};
 	class TAE_Restricted_Arsenal_Box {
+		class TAEObjects_initRestrictedArsenal {
+			init = "_this call TAE_fnc_initRestrictedArsenal";
+		};
+	};
+	class TAE_Full_Restricted_Arsenal_Box {
 		class TAEObjects_initRestrictedArsenal {
 			init = "_this call TAE_fnc_initRestrictedArsenal";
 		};
@@ -258,7 +270,7 @@ class CfgVehicles {
 	class TAE_GroundTerminal: Land_ls_terminal_01 {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Ground Vehicle Terminal";
+		displayName = "Ground Vehicle Terminal";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
 		class Attributes: Attributes {
@@ -299,7 +311,7 @@ class CfgVehicles {
 	class TAE_AircraftTerminal: Land_ls_terminal_01 {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Aircraft Terminal";
+		displayName = "Aircraft Terminal";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
 		class Attributes: Attributes {
@@ -348,7 +360,7 @@ class CfgVehicles {
 				tooltip = "Array of quoted classnames. [] uses House Karr aircraft. A supplied array replaces the defaults.";
 				control = "Edit";
 				typeName = "STRING";
-                defaultValue = "'[""TAE_KomrkFighter_Transport"",""TAE_Skycat_Transport"",""TAE_Z98_Headhunter""]'";
+				defaultValue = "'[""TAE_KomrkFighter_Transport"",""TAE_Skycat_Transport"",""TAE_Z98_Headhunter"",""TAE_Aegis_Carrier""]'";
 				expression = "_this setVariable ['Aircraft', _value];";
 			};
 			class TAE_TerminalRadius {
@@ -375,7 +387,7 @@ class CfgVehicles {
 	class TAE_Poster_HangInThere: UserTexture1m_F {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Poster (Hang In There)";
+		displayName = "Poster (Hang In There)";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Furniture";
 		hiddenSelectionsTextures[] = {"\TAEObjects\data\posters\hang_in_there_ca.paa"};
@@ -406,7 +418,7 @@ class CfgVehicles {
 		scope = 1;
 		scopeCurator = 0;
 		author = "Legion Studios and Jimothy";
-		displayName = "House Karr Flag";
+		displayName = "Flag";
 	};
 
 
@@ -430,7 +442,7 @@ class CfgVehicles {
 	class TAE_Specialization_Gonk_Droid: 3as_GNK {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Specialization Gonk Droid";
+		displayName = "Trait Gonk Droid";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -476,10 +488,31 @@ class CfgVehicles {
 
 	};
 
+	class TAE_Specialization_Service_Gonk_Droid: 3as_GNK {
+		scope = 2;
+		scopeCurator = 2;
+		displayName = "Specialization Gonk Droid";
+		author = "Edonn";
+		editorCategory = "TAE_EdCat_HouseKarr";
+		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
+		side = 3;
+
+		class UserActions {
+			class TAE_ViewSpecializations {
+				displayName = "View Specializations";
+				position = "";
+				radius = 4;
+				onlyForPlayer = 1;
+				condition = "alive player";
+				statement = "[player] call TAE_fnc_showSpecializations";
+			};
+		};
+	};
+
 	class TAE_Medical_Droid: Land_3AS_Medical_Droid {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Medical Droid";
+		displayName = "Medical Droid";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -511,7 +544,7 @@ class CfgVehicles {
 	class TAE_Bed_Acklay: TAE_Bed_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Acklay Bed";
+		displayName = "Acklay Bed";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\furniture\tae_bed_acklay_co.paa"
 		};
@@ -524,7 +557,7 @@ class CfgVehicles {
 	class TAE_Bed_Rook: TAE_Bed_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Rook Bed";
+		displayName = "Rook Bed";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\furniture\tae_bed_rook_co.paa"
 		};
@@ -533,7 +566,7 @@ class CfgVehicles {
 	class TAE_Bed_HouseKarr: TAE_Bed_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Bed";
+		displayName = "Bed";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\furniture\tae_bed_karr_co.paa"
 		};
@@ -542,7 +575,7 @@ class CfgVehicles {
 	class TAE_Bed_Shyyyo: TAE_Bed_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Shyyyo Bed";
+		displayName = "Shyyyo Bed";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\furniture\tae_bed_shyyyo_co.paa"
 		};
@@ -852,7 +885,7 @@ class CfgVehicles {
 	class TAE_MokTech_Locker: mti_armoury_props_locker_base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Locker";
+		displayName = "Locker";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Furniture";
@@ -895,7 +928,7 @@ class CfgVehicles {
 	class TAE_Vexillum_Acklay: TAE_Vexillum_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Acklay Vexillum";
+		displayName = "Acklay Vexillum";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\vexillums\tae_vexillum_acklay_co.paa"
 		};
@@ -908,7 +941,7 @@ class CfgVehicles {
 	class TAE_Vexillum_Rook: TAE_Vexillum_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Rook Vexillum";
+		displayName = "Rook Vexillum";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\vexillums\tae_vexillum_rook_co.paa"
 		};
@@ -917,7 +950,7 @@ class CfgVehicles {
 	class TAE_Vexillum_HouseKarr: TAE_Vexillum_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Command Vexillum";
+		displayName = "Command Vexillum";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\vexillums\tae_vexillum_house_karr_co.paa"
 		};
@@ -926,7 +959,7 @@ class CfgVehicles {
 	class TAE_Vexillum_Shyyyo: TAE_Vexillum_Base {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Shyyyo Vexillum";
+		displayName = "Shyyyo Vexillum";
 		hiddenSelectionsTextures[] = {
 			"\TAEObjects\data\vexillums\tae_vexillum_shyyyo_co.paa"
 		};
@@ -939,7 +972,7 @@ class CfgVehicles {
 	class TAE_Restricted_Arsenal_Locker: OPTRE_Furniture_Locker {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Personal Arsenal Locker";
+		displayName = "Personal Arsenal Locker";
 		author = "Big_Wilk (OPTRE) and Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -964,10 +997,9 @@ class CfgVehicles {
 		class TransportBackpacks {};
 	};
 
-	class TAE_Restricted_Arsenal_Box: JLTS_Ammobox_weapons_GAR {
-		scope = 2;
-		scopeCurator = 2;
-		displayName = "House Karr Restricted ACE Arsenal";
+	class TAE_Restricted_Arsenal_Box_Base: JLTS_Ammobox_weapons_GAR {
+		scope = 0;
+		scopeCurator = 0;
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -999,11 +1031,23 @@ class CfgVehicles {
 		class TransportBackpacks {};
 	};
 
+	class TAE_Restricted_Arsenal_Box: TAE_Restricted_Arsenal_Box_Base {
+		scope = 2;
+		scopeCurator = 2;
+		displayName = "Restricted ACE Arsenal";
+	};
+
+	class TAE_Full_Restricted_Arsenal_Box: TAE_Restricted_Arsenal_Box_Base {
+		scope = 2;
+		scopeCurator = 2;
+		displayName = "Full Restricted Arsenal";
+	};
+
 	class TAE_Ammo_Crate: JLTS_Ammobox_weapons_GAR {
 		class VehicleTransport { class Cargo { canBeTransported = 1; }; };
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Ammo Crate";
+		displayName = "Ammo Crate";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
@@ -1047,7 +1091,7 @@ class CfgVehicles {
 		class VehicleTransport { class Cargo { canBeTransported = 1; }; };
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Demolition Crate";
+		displayName = "Demolition Crate";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
@@ -1092,7 +1136,7 @@ class CfgVehicles {
 		class VehicleTransport { class Cargo { canBeTransported = 1; }; };
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "House Karr Medical Crate";
+		displayName = "Medical Crate";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
@@ -1145,17 +1189,17 @@ class CfgVehicles {
 		class TransportBackpacks {};
 	};
 	class TAE_AT_Crate: TAE_Ammo_Crate {
-		displayName = "House Karr Anti-Tank Crate";
+		displayName = "Anti-Tank Crate";
 		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\at\camo1_co.paa"};
 		class TransportItems {};
 	};
 	class TAE_GL_Crate: TAE_Ammo_Crate {
-		displayName = "House Karr GL Ammo Case";
+		displayName = "GL Ammo Case";
 		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\gadgets\camo1_co.paa"};
 		class TransportItems {};
 	};
 	class TAE_Mortar_Crate: TAE_Ammo_Crate {
-		displayName = "House Karr Mortar Crate";
+		displayName = "Mortar Crate";
 		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\mortar\camo1_co.paa"};
 		class TransportItems {};
 		class TransportWeapons {
@@ -1167,7 +1211,7 @@ class CfgVehicles {
 		};
 	};
 	class TAE_JetpackFuel_Crate: TAE_Ammo_Crate {
-		displayName = "House Karr Jetpack Fuel Crate";
+		displayName = "Jetpack Fuel Crate";
 		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\jetpack\camo1_co.paa"};
 		class TransportItems {
 			TAE_CARGO(_xx_knd_jetpacks_fuelCan, name, "knd_jetpacks_fuelCan", 50)
