@@ -1,11 +1,80 @@
-params ["_unit"];
-private _assigned = _unit getVariable ["TAE_assignedSpecializations", []];
-private _points = 0;
-private _lines = ["Rifleman: default"];
+params ["_unit", "_gonk"];
+private _parent = findDisplay 46;
+if (isNull _parent || {_unit != player}) exitWith {};
+if (isNil {_unit getVariable "TAE_trainedSpecializations"}) exitWith {hintSilent "Specializations are not available yet."};
+private _trained = _unit getVariable ["TAE_trainedSpecializations", []];
+private _active = _unit getVariable ["TAE_assignedSpecializations", []];
+private _display = _parent createDisplay "RscDisplayEmpty";
+_display setVariable ["TAE_specializationContext", [_unit, _gonk]];
+private _w = safeZoneW min (safeZoneH * 0.72);
+private _h = safeZoneH * 0.62;
+private _x0 = 0.5 - _w / 2;
+private _y0 = 0.5 - _h / 2;
+private _create = {
+	params ["_type", "_x", "_y", "_width", "_height", ["_text", ""]];
+	private _ctrl = _display ctrlCreate [_type, -1];
+	_ctrl ctrlSetPosition [_x0 + _w * _x, _y0 + _h * _y, _w * _width, _h * _height];
+	if (_type != "RscCheckBox") then {_ctrl ctrlSetText _text};
+	_ctrl ctrlCommit 0;
+	_ctrl
+};
+private _back = ["RscText", 0, 0, 1, 1] call _create;
+_back ctrlSetBackgroundColor [0.06, 0.07, 0.08, 0.98];
+["RscText", 0.04, 0.025, 0.64, 0.10, "Specializations"] call _create;
+private _counter = ["RscText", 0.70, 0.025, 0.27, 0.10] call _create;
+["RscText", 0.04, 0.13, 0.92, 0.07, "Rifleman (default)"] call _create;
+private _rows = [];
 {
 	_x params ["_key", "_name", "_cost"];
-	private _selected = _key in _assigned;
-	if (_selected) then {_points = _points + _cost};
-	_lines pushBack format ["%1: %2 points%3", _name, _cost, ["", " (assigned)"] select _selected];
+	private _col = 0.04 + 0.48 * floor (_forEachIndex / 7);
+	private _row = 0.23 + 0.088 * (_forEachIndex mod 7);
+	private _check = ["RscCheckBox", _col, _row, 0.042, 0.062] call _create;
+	private _label = ["RscText", _col + 0.049, _row, 0.415, 0.062, format ["%1 (%2)", _name, _cost]] call _create;
+	private _available = _key in _trained;
+	_check cbSetChecked (_available && {_key in _active});
+	_check ctrlEnable _available;
+	if (!_available) then {
+		_check ctrlSetTooltip "Not certified";
+		_label ctrlSetTextColor [0.55, 0.57, 0.60, 1];
+		_label ctrlSetTooltip "Not certified";
+	};
+	_rows pushBack [_check, _key, _cost];
 } forEach (call TAE_fnc_specializationCatalog);
-hintSilent parseText (format ["Specializations (%1/9 points)<br/><br/>", _points] + (_lines joinString "<br/>"));
+private _cancel = ["RscButton", 0.53, 0.89, 0.20, 0.075, "Cancel"] call _create;
+private _apply = ["RscButton", 0.76, 0.89, 0.20, 0.075, "Apply"] call _create;
+_apply ctrlSetTooltip "Changing specializations empties your uniform, vest, and backpack.";
+_display setVariable ["TAE_specializationControls", [_rows, _counter, _apply]];
+private _refresh = {
+	params ["_display"];
+	(_display getVariable "TAE_specializationControls") params ["_rows", "_counter", "_apply"];
+	private _points = 0;
+	private _keys = [];
+	{
+		_x params ["_check", "_key", "_cost"];
+		if (cbChecked _check) then {_points = _points + _cost; _keys pushBack _key};
+	} forEach _rows;
+	_counter ctrlSetText format ["%1/9 points", _points];
+	_counter ctrlSetTextColor ([[1, 1, 1, 1], [1, 0.38, 0.32, 1]] select (_points > 9));
+	_apply ctrlEnable (_points <= 9);
+	_display setVariable ["TAE_specializationSelection", _keys];
+};
+_display setVariable ["TAE_specializationRefresh", _refresh];
+{
+	(_x select 0) ctrlAddEventHandler ["CheckedChanged", {
+		private _display = ctrlParent (_this select 0);
+		[_display] call (_display getVariable "TAE_specializationRefresh");
+	}];
+} forEach _rows;
+_cancel ctrlAddEventHandler ["ButtonClick", {(ctrlParent (_this select 0)) closeDisplay 2}];
+_apply ctrlAddEventHandler ["ButtonClick", {
+	private _display = ctrlParent (_this select 0);
+	(_display getVariable "TAE_specializationContext") params ["_unit", "_gonk"];
+	private _request = [_unit, _gonk, _display getVariable ["TAE_specializationSelection", []]];
+	if (isMultiplayer) then {
+		_request remoteExecCall ["TAE_fnc_selectSpecializations", 2];
+	} else {
+		_request call TAE_fnc_selectSpecializations;
+	};
+	_display closeDisplay 1;
+}];
+[_display] call _refresh;

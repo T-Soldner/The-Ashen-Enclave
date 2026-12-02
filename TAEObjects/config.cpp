@@ -2,6 +2,12 @@
 
 #include "wearable_macros.hpp"
 
+class CfgRemoteExec {
+	class Functions {
+		class TAE_fnc_selectSpecializations { allowedTargets = 2; jip = 0; };
+	};
+};
+
 class CfgFactionClasses {
 	class NO_CATEGORY;
 	class TAE_Modules: NO_CATEGORY {
@@ -158,6 +164,7 @@ class CfgFunctions {
 			class openSpecializationArsenal {};
 			class initSpecializations { postInit = 1; };
 			class showSpecializations {};
+			class selectSpecializations {};
 			class initAmmoCrate {};
 			class setPlayerPermissions {};
 		};
@@ -499,12 +506,12 @@ class CfgVehicles {
 
 		class UserActions {
 			class TAE_ViewSpecializations {
-				displayName = "View Specializations";
+				displayName = "Manage Specializations";
 				position = "";
 				radius = 4;
 				onlyForPlayer = 1;
 				condition = "alive player";
-				statement = "[player] call TAE_fnc_showSpecializations";
+				statement = "[player, this] call TAE_fnc_showSpecializations";
 			};
 		};
 	};

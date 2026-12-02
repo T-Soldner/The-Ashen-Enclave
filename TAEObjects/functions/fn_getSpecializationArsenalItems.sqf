@@ -10,7 +10,8 @@ private _rifles = [
 ];
 private _sharedAmmo = [
 	"JMSLLTE_HH12_AT_Mag", "JMSLLTE_HH12_AA_Mag", "IDA_PLX1_Rocket",
-	"knd_z6rocket", "knd_z6rocket_AA", "knd_z6rocket_AT"
+	"knd_z6rocket", "knd_z6rocket_AA", "knd_z6rocket_AT",
+	"MineDetector", "Laserbatteries", "ACE_painkillers"
 ];
 private _riflemanBackpacks = ["tae_modular_pack", "tae_modular_pack_female"];
 private _rules = [
@@ -19,6 +20,8 @@ private _rules = [
 	[["phoenix","communications"], ["tae_jetpack_JT12_LR", "tae_jetpack_JT13_LR", "tae_jetpack_MSEJT4_LR",
 		"tae_hondo_JT13_LR", "tae_stasik_JT12_LR", "tae_edonn_JT13_LR"]],
 	[["lancer"], ["tae_jetpack_Z4", "tae_jetpack_Z6", "tae_jetpack_Z12", "tae_nova_Z6"]],
+	[["phoenix"], ["knd_jetpacks_fuelCan"]],
+	[["lancer"], ["knd_jetpacks_fuelCan"]],
 	[["communications"], ["tae_modular_pack_lr", "tae_modular_pack_lr_female"]],
 	[["marksman"], ["JLTS_DW32S", "JMSLLTE_T21BlasterRifle", "JMSLLTE_T21BlasterRifle_old",
 		"JMSLLTE_T21BBlasterRifle", "JMSLLTE_a310", "mti_armoury_weapon_br_77_wood", "mti_armoury_weapon_br_77_metal", "knd_MK"]],
@@ -27,7 +30,7 @@ private _rules = [
 		"3AS_MPL_F", "mti_armoury_weapon_Bowcaster", "knd_EE2"]],
 	[["cqc"], ["3AS_DP23_F", "3AS_ScatterGun_F", "JMSLLTE_ee4", "IDA_DC23", "KND_SX21_Base", "knd_ppsh"]],
 	[["demo"], ["TAE_DetPack", "HX_AT_Mine_Mag", "mti_armoury_mag_breaching_charge", "mti_armoury_props_misc_clacker_item",
-		"ACE_DefusalKit", "ACE_wirecutter", "ACE_Fortify", "MineDetector"]],
+		"ACE_DefusalKit", "ACE_wirecutter", "ACE_Fortify"]],
 	[["heavy"], ["3AS_DLT19", "IDA_DLT19", "JMSLLTE_FWMBBlasterRifle", "JMSLLTE_FWMBkBlasterRifle",
 		"JMSLLTE_rt97cBlasterRifle", "IDA_M41", "IDA_Z6", "knd_rotary", "IDA_DC15LE", "tae_HPB14"]],
 	[["sniper"], ["3AS_DLT19X", "IDA_773Firepuncher", "tae_IQA11a", "IDA_Galaar90", "tae_Galaar90a",
