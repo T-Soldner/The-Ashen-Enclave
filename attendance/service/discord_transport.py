@@ -84,7 +84,8 @@ class Transport:
         await member.add_roles(self.discord.Object(id=plan["add_role"]), reason=reason, atomic=True)
         for role in plan["remove_roles"]:
             await member.remove_roles(self.discord.Object(id=role), reason=reason, atomic=True)
-        await member.edit(nick=plan["nickname"], reason=reason)
+        if current["nickname"] != plan["nickname"]:
+            await member.edit(nick=plan["nickname"], reason=reason)
         after = await self.member(discord_id)
         managed = {rank["role"] for rank in promotions.RANKS}
         if (after["protected"] or set(after["roles"]).intersection(managed) != {plan["add_role"]}

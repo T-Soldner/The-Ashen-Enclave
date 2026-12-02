@@ -140,7 +140,7 @@ class Workflow:
         return await asyncio.to_thread(self.store.run, callback)
 
     async def scheduled_preview(self, kind, day, now):
-        if await self.db(lambda db: holiday_dates(db, day, day)):
+        if kind == "recap-preview" and await self.db(lambda db: holiday_dates(db, day, day)):
             return
         key = f"{day}:main"
         primary = "planning-ping" if kind == "planning" else "recap-preview"

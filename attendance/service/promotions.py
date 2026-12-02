@@ -54,9 +54,6 @@ def plan(db, discord_id, nickname, role_ids, role_names=(), protected_role_ids=(
         return {**result, "reason": "Exactly one managed progression role is required; staff must reconcile missing/conflicting roles."}
     if prefix and prefix[1].upper() not in {rank["prefix"] for rank in RANKS}:
         return {**result, "reason": "Unrecognized nickname prefix: do not overwrite it automatically."}
-    if prefix and prefix[1].upper() != RANKS[current[0]]["prefix"]:
-        rank = RANKS[current[0]]
-        return {**result, "reason": f"Discord role is {rank['name']} ([{rank['prefix']}]), but the nickname starts with [{prefix[1]}]."}
     day = (now + dt.timedelta(hours=eastern_offset(now))).date()
     since = dt.date.fromisoformat(member[2])
     earned = 0
@@ -72,6 +69,10 @@ def plan(db, discord_id, nickname, role_ids, role_names=(), protected_role_ids=(
         earned = row["earned_in_report_range"]
     total = member[1] + earned
     target = max(index for index, rank in enumerate(RANKS) if total >= rank["ops"])
+    if prefix and prefix[1].upper() != RANKS[current[0]]["prefix"] and not (
+            target > current[0] and prefix[1].upper() == RANKS[target]["prefix"]):
+        rank = RANKS[current[0]]
+        return {**result, "reason": f"Discord role is {rank['name']} ([{rank['prefix']}]), but the nickname starts with [{prefix[1]}]."}
     result.update(total_ops=total, baseline=member[1], new_ops=earned,
                   current=RANKS[current[0]]["name"], target=RANKS[target]["name"])
     if target <= current[0]:

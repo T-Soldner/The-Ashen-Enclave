@@ -97,7 +97,8 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(not member["last_four"] for member in preview["members"]))
         for kind in ("planning", "recap-preview"):
             await self.workflow.scheduled_preview(kind, DAY, NOW)
-        self.assertEqual(self.transport.calls, [])
+        self.assertEqual([call[0] for call in self.transport.calls], ["planning-ping"])
+        self.assertIn("[FD] Character -> Mandalorian Recruit", self.transport.calls[0][1])
         self.assertEqual(self.rows("operation_credits"), [])
         self.assertTrue(self.store.run(lambda db: set_holiday(db, DAY, DID, enabled=False)))
         self.store.run(lambda db: set_holiday(db, DAY, DID))
@@ -259,13 +260,24 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_recap_names_member_and_explains_rank_mismatch(self):
         self.events()
-        self.transport.current["nickname"] = "[MR] Character"
+        self.transport.current["nickname"] = "[MA] Character"
         await self.workflow.run(DAY, "main", now=NOW)
         recap = next(call[1] for call in self.transport.calls if isinstance(call, tuple) and call[0] == "recap")
         self.assertIn("Promotion review needed (1)", recap)
-        self.assertIn("[MR] Character: Discord role is Foundling ([FD])", recap)
+        self.assertIn("[MA] Character: Discord role is Foundling ([FD])", recap)
         self.assertIn("/tae-admin review", recap)
         self.assertNotIn("apply", self.transport.calls)
+
+    async def test_earned_prefix_already_set_still_promotes_and_announces_once(self):
+        self.events()
+        self.transport.current["nickname"] = "[MR] Character"
+        for _ in range(2):
+            await self.workflow.run(DAY, "main", now=NOW)
+        self.assertEqual(self.transport.calls.count("apply"), 1)
+        posts = [call for call in self.transport.calls if isinstance(call, tuple) and call[0] == "promotion"]
+        self.assertEqual(len(posts), 1)
+        self.assertIn("Mandalorian Recruit", posts[0][1])
+        self.assertNotIn("custom-assets", posts[0][1])
 
     async def test_check_failure_preserves_roles_and_reports_review(self):
         self.events()
