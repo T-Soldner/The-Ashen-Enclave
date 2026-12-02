@@ -2,6 +2,8 @@
 
 ## 1.3.6.0 - December 1, 2026
 
+- Hotfix: restored gear in the specialization crate and locker while keeping
+  the Fusion Cutter and its batteries Engineer-only.
 - Added the black-and-gold Aegis/C Carrier to Zeus, Eden, and the default
   air terminal lineup. It keeps stock cargo capacity and unloads five metres aft.
 - Added the Specialization Gonk. Switch between trained certifications up to

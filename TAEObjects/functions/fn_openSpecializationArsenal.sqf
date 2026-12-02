@@ -2,6 +2,13 @@ params ["_unit"];
 if (!hasInterface || {_unit != player} || {!alive _unit} || {!isNull objectParent _unit} ||
 	{!isNil "ace_arsenal_camera"}) exitWith {};
 
+private _items = [_unit getVariable ["TAE_assignedSpecializations", []], _unit getUnitTrait "Engineer"]
+	call TAE_fnc_getSpecializationArsenalItems;
+if (isNil "_items" || {!(_items isEqualType [])} || {_items isEqualTo []}) exitWith {
+	diag_log "[TAE Arsenal] Specialization filter returned no items.";
+	hintSilent "Specialization arsenal unavailable.";
+};
+
 // Each client uses its own virtual container; the placed crate is never mutated.
 private _localBox = missionNamespace getVariable ["TAE_localSpecializationArsenal", objNull];
 if (isNull _localBox) then {
@@ -10,6 +17,5 @@ if (isNull _localBox) then {
 	missionNamespace setVariable ["TAE_localSpecializationArsenal", _localBox];
 };
 [_localBox, true, false] call ace_arsenal_fnc_removeVirtualItems;
-[_localBox, [_unit getVariable ["TAE_assignedSpecializations", []], _unit getUnitTrait "Engineer"] call TAE_fnc_getSpecializationArsenalItems, false]
-	call ace_arsenal_fnc_addVirtualItems;
+[_localBox, _items, false] call ace_arsenal_fnc_addVirtualItems;
 [_localBox, _unit, false] call ace_arsenal_fnc_openBox;

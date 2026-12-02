@@ -56,6 +56,10 @@ private _allowed = (_rifles + _sharedAmmo + _riflemanBackpacks) apply {toLower _
 } forEach _rules;
 
 private _full = call TAE_fnc_getArsenalItems;
+private _engineerItems = if (_engineer) then {
+	_full select {toLower _x in _engineerOnly}
+} else {[]};
+_full = _full select {!(toLower _x in _engineerOnly)};
 private _throw = configFile >> "CfgWeapons" >> "Throw";
 private _grenades = [];
 {_grenades append getArray (_throw >> _x >> "magazines")} forEach getArray (_throw >> "muzzles");
@@ -68,9 +72,8 @@ private _ammo = [];
 } forEach _allowed;
 _allowed append (_ammo apply {toLower _x});
 
-_full select {
+private _filtered = _full select {
 	private _key = toLower _x;
-	if (_key in _engineerOnly) exitWith {_engineer};
 	private _type = ([_x] call BIS_fnc_itemType) param [0, ""];
 	private _gl = _key find "ugl_" >= 0 || {_key find "ugl_mk" >= 0} ||
 		{_key find "_shell" >= 0 && {_key find "smoke" >= 0 || {_key find "grenade" >= 0} ||
@@ -87,4 +90,5 @@ _full select {
 			{_type in ["Item", "Equipment"]}
 		}
 	}
-}
+};
+_filtered + _engineerItems
