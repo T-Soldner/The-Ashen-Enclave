@@ -1,4 +1,9 @@
-params [["_assigned", [], [[]]]];
+params [["_assigned", [], [[]]], ["_engineer", false, [false]]];
+
+private _engineerOnly = [
+	"3as_fusioncutter_f", "3as_fusioncutter_splice_magazine", "3as_fusioncutter_magazine",
+	"3as_fusioncutter_dewreck_magazine", "3as_fusioncutter_fortification_magazine"
+];
 
 private _rifles = [
 	"3AS_A280_F", "3AS_E11", "3AS_E11Stock", "3AS_E5_F", "3AS_A180_F",
@@ -13,7 +18,7 @@ private _sharedAmmo = [
 	"knd_z6rocket", "knd_z6rocket_AA", "knd_z6rocket_AT",
 	"MineDetector", "Laserbatteries", "ACE_painkillers"
 ];
-private _riflemanBackpacks = ["tae_modular_pack", "tae_modular_pack_female"];
+private _riflemanBackpacks = ["tae_modular_pack", "tae_modular_pack_female", "tae_modular_pack_engi", "tae_modular_pack_engi_female"];
 private _rules = [
 	[["phoenix"], ["tae_jetpack_JT12", "tae_jetpack_JT13", "tae_jetpack_MSEJT4", "tae_hondo_JT13",
 		"tae_stasik_JT12", "tae_jimothy_JT12", "tae_frenk_JT12", "tae_hades_JT12", "tae_edonn_JT13"]],
@@ -39,9 +44,7 @@ private _rules = [
 		"KND_82mm_HE_Carryable", "KND_82mm_Smoke_Carryable", "KND_82mm_Flare_Carryable", "tae_blaster_turret_packed",
 		"tae_autonomous_aa_turret_packed", "tae_autonomous_at_turret_packed", "mti_armoury_mag_paap", "mti_armoury_mag_patp"]],
 	[["suas"], ["tae_seeker_droid_packed", "ACE_UAVBattery", "I_UavTerminal"]],
-	[["medic"], ["MTI_Medisensor", "adv_aceCPR_AED"]],
-	[["pilot"], ["tae_modular_pack_engi", "tae_modular_pack_engi_female"]],
-	[["demo"], ["tae_modular_pack_engi", "tae_modular_pack_engi_female"]]
+	[["medic"], ["MTI_Medisensor", "adv_aceCPR_AED"]]
 ];
 private _gated = [];
 private _allowed = (_rifles + _sharedAmmo + _riflemanBackpacks) apply {toLower _x};
@@ -67,6 +70,7 @@ _allowed append (_ammo apply {toLower _x});
 
 _full select {
 	private _key = toLower _x;
+	if (_key in _engineerOnly) exitWith {_engineer};
 	private _type = ([_x] call BIS_fnc_itemType) param [0, ""];
 	private _gl = _key find "ugl_" >= 0 || {_key find "ugl_mk" >= 0} ||
 		{_key find "_shell" >= 0 && {_key find "smoke" >= 0 || {_key find "grenade" >= 0} ||

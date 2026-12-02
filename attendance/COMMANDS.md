@@ -8,6 +8,7 @@ unchanged. The old paths are not retained as duplicate aliases.
 
 - `/tae help`: private guide, including staff commands appropriate to your roles.
 - `/tae status`: your attendance and account-link status.
+- `/tae training`: privately view your recorded primaries, points, and other certifications.
 - `/tae register`: fallback SteamID submission for staff approval.
 - `/tae clan-apply`: apply to Acklay, Rook or Shyyyo.
 

@@ -840,6 +840,14 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
 
     maintenance = arrange_commands(app_commands, public, staff)
 
+    @public.command(name="training", description="Privately show your own certifications and recorded primaries")
+    async def my_training(interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        record = await asyncio.to_thread(
+            store.run, lambda db: personnel_policy.training_record(db, guild_id, interaction.user.id))
+        await interaction.followup.send(personnel_ui.member_training_summary(record), ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
     @app_commands.command(name='review', description='Audit Discord rank roles and nickname prefixes; optionally review one member')
     @app_commands.checks.has_permissions(administrator=True)
     async def review_ranks(interaction: discord.Interaction, member: discord.Member = None):

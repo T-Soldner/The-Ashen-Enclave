@@ -42,7 +42,7 @@ private _rows = [];
 } forEach (call TAE_fnc_specializationCatalog);
 private _cancel = ["RscButton", 0.53, 0.89, 0.20, 0.075, "Cancel"] call _create;
 private _apply = ["RscButton", 0.76, 0.89, 0.20, 0.075, "Apply"] call _create;
-_apply ctrlSetTooltip "Changing specializations empties your uniform, vest, and backpack.";
+_apply ctrlSetTooltip "Changing specializations removes your primary weapon and backpack and empties your uniform and vest.";
 _display setVariable ["TAE_specializationControls", [_rows, _counter, _apply]];
 private _refresh = {
 	params ["_display"];

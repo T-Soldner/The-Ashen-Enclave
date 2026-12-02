@@ -35,6 +35,7 @@ SPECIALIZATIONS = {
     "starfighter":("Starfighter Pilot",9,1477486340030333098),
 }
 PILOTS = {"dropship", "starfighter"}
+PILOT_ROLE_KEY = "dropship"  # Existing Discord role renamed to Pilot.
 PRIMARY_ROLES = {value[2] for value in SPECIALIZATIONS.values() if value[2]}
 CLAN_ROLES = {value["role"] for value in CLANS.values()}
 
@@ -101,13 +102,31 @@ def pilot_allowed(admin, roles):
     return bool(admin or (LEADER in roles and CLANS["shyyyo"]["role"] in roles))
 
 
+def training_editor_keys(keys):
+    keys = set(keys)
+    return (keys - PILOTS) | ({"pilot"} if keys & PILOTS else set())
+
+
+def training_editor_record(certified, primaries, original_certified, original_primaries):
+    certified, primaries = set(certified), set(primaries)
+    legacy_certified = set(original_certified) & PILOTS
+    legacy_primary = set(original_primaries) & PILOTS
+    if "pilot" in certified:
+        certified = (certified - {"pilot"}) | (legacy_certified or {PILOT_ROLE_KEY})
+        if "pilot" in primaries and not legacy_primary:
+            certified.add(PILOT_ROLE_KEY)
+    if "pilot" in primaries:
+        primaries = (primaries - {"pilot"}) | (legacy_primary or {PILOT_ROLE_KEY})
+    return certified, primaries
+
+
 def validate_training(certified, primaries, old_certified=(), old_primaries=(), allow_pilot=False):
     certified, primaries = set(certified), set(primaries)
     if not (certified | primaries).issubset(SPECIALIZATIONS):
         raise ValueError("Unknown specialization.")
     if not primaries.issubset(certified):
         raise ValueError("Every primary must also be certified.")
-    points = sum(SPECIALIZATIONS[key][1] for key in primaries)
+    points = sum(SPECIALIZATIONS[key][1] for key in primaries - PILOTS) + (9 if primaries & PILOTS else 0)
     if points > 9:
         raise ValueError(f"Primary selections cost {points}; the maximum is 9 points.")
     pilot_changes = ((certified ^ set(old_certified)) | (primaries ^ set(old_primaries))) & PILOTS

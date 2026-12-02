@@ -8,6 +8,20 @@ from personnel_workflow import Workflow
 import personnel_sheets
 import legacy_training
 
+TRAINING_CHOICES = {key: (name,cost) for key,(name,cost,_) in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
+TRAINING_CHOICES["pilot"] = ("Pilot",9)
+
+
+def member_training_summary(record):
+    if record is None:
+        return "No training record is on file for you yet."
+    certified = policy.training_editor_keys(record["certified"])
+    primaries = policy.training_editor_keys(record["primaries"])
+    labels = lambda keys: ", ".join(name for key,(name,_) in TRAINING_CHOICES.items() if key in keys) or "None"
+    points = sum(cost for key,(_,cost) in TRAINING_CHOICES.items() if key in primaries)
+    return (f"**Your training record**\n**Recorded primaries ({points}/9 points):** {labels(primaries)}\n"
+            f"**Other certifications:** {labels(certified - primaries - {'rifleman'})}\n"
+            "Rifleman is available by default. Temporary Gonk selections are not shown here.")
 
 def check_error(stage,error):
     """Read-only diagnostics: report the failed step, not a mutation warning."""
@@ -333,7 +347,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     raise ValueError("Training notice is already sent or uncertain; no duplicate posted.")
         await db(reserve)
         try:
-            summary = lambda keys: ", ".join(policy.SPECIALIZATIONS[key][0] for key in sorted(keys)) or "None"
+            summary = lambda keys: ", ".join(TRAINING_CHOICES[key][0] for key in sorted(policy.training_editor_keys(keys))) or "None"
             message = await channel.send(f"Training updated for <@{member}> by <@{event[0]}>.\nPrimary: {summary(primaries)}\nCertified: {summary(certified)}\nRecord: {event_id}",allowed_mentions=discord.AllowedMentions.none())
         except BaseException:
             def uncertain(connection):
@@ -350,11 +364,13 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         def __init__(self,actor,member,record):
             super().__init__(timeout=900)
             self.actor,self.member,self.revision = actor,member,record["revision"]
-            self.certified,self.primaries = set(record["certified"]),set(record["primaries"])
+            self.original_certified,self.original_primaries = set(record["certified"]),set(record["primaries"])
+            self.certified = policy.training_editor_keys(self.original_certified)
+            self.primaries = policy.training_editor_keys(self.original_primaries)
             for field,title in [("certified","Certified specializations (unlimited)"),("primaries","Primary specializations (maximum 9 points)")]:
-                select = discord.ui.Select(placeholder=title,min_values=0,max_values=len(policy.SPECIALIZATIONS),
+                select = discord.ui.Select(placeholder=title,min_values=0,max_values=len(TRAINING_CHOICES),
                     options=[discord.SelectOption(label=f"{name} ({cost} pts)",value=key,default=key in getattr(self,field))
-                             for key,(name,cost,role) in policy.SPECIALIZATIONS.items()])
+                             for key,(name,cost) in TRAINING_CHOICES.items()])
                 async def choose(interaction,field=field,select=select):
                     if interaction.user.id != self.actor:
                         await failure(interaction,ValueError("This editor belongs to another trainer."))
@@ -362,7 +378,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     setattr(self,field,set(select.values))
                     for option in select.options:
                         option.default = option.value in getattr(self,field)
-                    points = sum(policy.SPECIALIZATIONS[key][1] for key in self.primaries)
+                    points = sum(TRAINING_CHOICES[key][1] for key in self.primaries)
                     await interaction.response.edit_message(content=f"Editing <@{self.member}>. Primary points: {points}/9. Every primary must be certified. Changes are not applied until Save. Pilot changes require an administrator or Shyyyo Clan Leader.",view=self)
                 select.callback = choose
                 self.add_item(select)
@@ -375,11 +391,13 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     raise ValueError("This editor belongs to another trainer.")
                 await trainer(interaction)
                 await destination(policy.PLANNING_CHANNEL)
-                event_id = await workflow.save_training(self.actor,self.member,self.certified,self.primaries,self.revision)
+                certified,primaries = policy.training_editor_record(
+                    self.certified,self.primaries,self.original_certified,self.original_primaries)
+                event_id = await workflow.save_training(self.actor,self.member,certified,primaries,self.revision)
                 self.stop()
                 notes = ["Training saved; Discord has primary roles only. Certifications remain in the tracker."]
                 try:
-                    await training_notice(event_id,self.member,self.certified,self.primaries)
+                    await training_notice(event_id,self.member,certified,primaries)
                 except Exception:
                     notes.append("Operation-planning notice pending/uncertain; inspect training status before retrying.")
                 notes.append(await after_change())

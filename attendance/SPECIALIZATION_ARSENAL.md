@@ -21,7 +21,8 @@ An older export only allows toggling the originally assigned specializations.
 Use **Manage Specializations** at the Specialization Gonk. The server validates
 the selection against the player's certifications and the 9-point cap.
 Selections are kept for the current mission, including respawns, and do not
-change Discord roles, the database, or equipment already carried.
+change Discord roles or the database. A changed selection removes the equipped
+primary weapon and backpack and clears all three worn containers.
 
 Rifleman is implicit. Both old pilot records export as a single 9-point
 Pilot assignment, without Communications. This export does not modify

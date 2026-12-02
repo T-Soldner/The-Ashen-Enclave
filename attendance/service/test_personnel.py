@@ -15,6 +15,37 @@ from collector import connect
 from discord_store import Store
 from personnel_workflow import Workflow
 import personnel_sheets as sheets
+
+
+class TrainingEditorPilotTests(unittest.TestCase):
+    def test_member_summary_combines_legacy_pilots_and_separates_certifications(self):
+        from personnel_ui import member_training_summary
+        summary = member_training_summary({
+            "certified": ["dropship", "starfighter", "medic", "rifleman"],
+            "primaries": ["dropship", "starfighter"],
+        })
+        self.assertIn("9/9 points):** Pilot", summary)
+        self.assertIn("Other certifications:** Medic", summary)
+        self.assertNotIn("Starfighter", summary)
+        self.assertIn("No training record", member_training_summary(None))
+
+    def test_new_pilot_uses_renamed_role(self):
+        certs, primary = policy.training_editor_record({"pilot"}, {"pilot"}, set(), set())
+        self.assertEqual((certs, primary), ({"dropship"}, {"dropship"}))
+        self.assertEqual(policy.SPECIALIZATIONS[next(iter(primary))][2], 1477486340030333099)
+
+    def test_legacy_roles_survive_unrelated_edits(self):
+        legacy = {"dropship", "starfighter"}
+        self.assertEqual(policy.training_editor_keys(legacy), {"pilot"})
+        certs, primary = policy.training_editor_record({"pilot", "medic"}, {"pilot"}, legacy, legacy)
+        self.assertEqual(primary, legacy)
+        self.assertEqual(policy.validate_training(certs, primary, legacy, legacy), 9)
+
+    def test_legacy_certification_with_new_primary_uses_renamed_role(self):
+        certs, primary = policy.training_editor_record({"pilot"}, {"pilot"}, {"starfighter"}, set())
+        self.assertEqual((certs, primary), ({"dropship", "starfighter"}, {"dropship"}))
+        with self.assertRaises(ValueError):
+            policy.validate_training(certs, primary, {"starfighter"}, set())
 from personnel_ui import check_error
 
 GUILD = "1477486339984199932"
@@ -558,15 +589,21 @@ class SheetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sheets.apply(db,google,[plan],initialize=True)
 
-    def test_training_headers_include_pilots_but_legacy_is_not_written(self):
+    def test_training_tracker_migrates_old_headers_and_counts_pilot_once(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
         policy.initialize(db)
-        with patch.object(sheets,"read",return_value=[]):
-            plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[],False)
-        self.assertEqual(len(plan["after"][0]),21)
-        self.assertIn("Dropship Pilot",plan["after"][0])
-        self.assertIn("Starfighter Pilot",plan["after"][0])
+        both = json.dumps(["dropship","starfighter"])
+        db.execute("INSERT INTO training_records VALUES (?,?,?,?,?,1,?,?)",
+                   (GUILD,"1","Pilot Name",both,both,"trainer","2026-11-02"))
+        with patch.object(sheets,"read",return_value=[sheets.LEGACY_HEADERS]):
+            plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[],True)
+        self.assertEqual(len(plan["after"][0]),20)
+        self.assertIn("Pilot",plan["after"][0])
+        self.assertNotIn("Dropship Pilot",plan["after"][0])
+        self.assertNotIn("Starfighter Pilot",plan["after"][0])
+        self.assertEqual(plan["after"][1][2],9)
+        self.assertEqual(plan["after"][1][sheets.HEADERS.index("Pilot")],"X")
         for request in plan["requests"]:
             if "updateCells" in request:
                 self.assertEqual(request["updateCells"]["range"]["sheetId"],sheets.TRAINING_ID)

@@ -10,6 +10,6 @@ if (isNull _localBox) then {
 	missionNamespace setVariable ["TAE_localSpecializationArsenal", _localBox];
 };
 [_localBox, true, false] call ace_arsenal_fnc_removeVirtualItems;
-[_localBox, [_unit getVariable ["TAE_assignedSpecializations", []]] call TAE_fnc_getSpecializationArsenalItems, false]
+[_localBox, [_unit getVariable ["TAE_assignedSpecializations", []], _unit getUnitTrait "Engineer"] call TAE_fnc_getSpecializationArsenalItems, false]
 	call ace_arsenal_fnc_addVirtualItems;
 [_localBox, _unit, false] call ace_arsenal_fnc_openBox;

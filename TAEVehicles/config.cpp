@@ -1,3 +1,30 @@
+#define TAE_PATROL_RESUPPLY \
+maximumLoad = 4000; \
+class TransportWeapons { \
+	class RPS6 { weapon = "3AS_RPS6_G"; count = 4; }; \
+}; \
+class TransportItems { \
+	class TinVerySmall { name = "knd_crates_ammoTin_verySmall"; count = 25; }; \
+	class TinSmall { name = "knd_crates_ammoTin_small"; count = 25; }; \
+	class TinLarge { name = "knd_crates_ammoTin_large"; count = 25; }; \
+	class Tourniquet { name = "ACE_tourniquet"; count = 20; }; \
+	class Splint { name = "ACE_splint"; count = 15; }; \
+	class Morphine { name = "ACE_morphine"; count = 15; }; \
+	class Epinephrine { name = "ACE_epinephrine"; count = 15; }; \
+	class Adenosine { name = "ACE_adenosine"; count = 10; }; \
+	class Painkillers { name = "ACE_painkillers"; count = 15; }; \
+	class Bacta1000 { name = "mti_armoury_props_medical_Bacta_Item_1000"; count = 10; }; \
+	class Bacta500 { name = "mti_armoury_props_medical_Bacta_Item_500"; count = 15; }; \
+	class Bacta250 { name = "mti_armoury_props_medical_Bacta_Item_250"; count = 15; }; \
+	class SurgicalKit { name = "ACE_surgicalKit"; count = 2; }; \
+	class AED { name = "adv_aceCPR_AED"; count = 2; }; \
+	class Medisensor { name = "MTI_Medisensor"; count = 2; }; \
+	class BactaSprayBox { name = "TAE_BactaSpray_Box"; count = 10; }; \
+	class BactaPatchBox { name = "TAE_BactaPatch_Box"; count = 10; }; \
+	class BactaPatch { name = "MTI_BactaPatch"; count = 15; }; \
+	class BactaSpray { name = "MTI_BactaSpray"; count = 15; }; \
+};
+
 class CfgPatches {
 	class TAEVehicles {
 		name = "TAE Vehicles";
@@ -659,10 +686,10 @@ class CfgVehicles {
 			class Carrier {
 				cargoBayDimensions[] = {"Limit1", "limit2"};
 				disableHeightLimit = 1;
-				maxLoadMass = 82000;
+				maxLoadMass = 200000;
 				cargoAlignment[] = {"center", "front"};
-				cargoSpacing[] = {0.35, 0.55, 0};
-				exits[] = {"ramp_exit"};
+				cargoSpacing[] = {0, 0.15, 0};
+				exits[] = {{0.00175714, -5, -1.9756}};
 				unloadingInterval = 2;
 				loadingDistance = 10;
 				loadingAngle = 60;
@@ -836,6 +863,7 @@ class CfgVehicles {
 		side = 2;
 		crew = "TAE_Unit_Veteran";
 		typicalCargo[] = {"TAE_Unit_Veteran"};
+		TAE_PATROL_RESUPPLY
 		hiddenSelectionsTextures[] = {
 			"\TAEVehicles\data\liu\acklay_hull_grey_co.paa",
 			"\TAEVehicles\data\liu\acklay_int_grey_co.paa"
@@ -910,6 +938,7 @@ class CfgVehicles {
 		side = 2;
 		crew = "TAE_Unit_Engineer";
 		typicalCargo[] = {"TAE_Unit_Engineer"};
+		TAE_PATROL_RESUPPLY
 		hiddenSelectionsTextures[] = {
 			"\TAEVehicles\data\px10\px10cav_imp_co.paa",
 			"\TAEVehicles\data\px10\px10cavintback_co.paa",

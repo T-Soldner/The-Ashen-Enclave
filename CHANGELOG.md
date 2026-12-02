@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.6.0 - December 1, 2026
+
+- Added the black-and-gold Aegis/C Carrier to Zeus, Eden, and the default
+  air terminal lineup. It keeps stock cargo capacity and unloads five metres aft.
+- Added the Specialization Gonk. Switch between trained certifications up to
+  nine points; recorded primaries activate on join and Rifleman is automatic.
+- The restricted crate and locker now filter gear by active specialization.
+  Zeus can still place a Full Restricted Arsenal with the complete TAE list.
+- Switching specializations clears carried items and removes the equipped
+  primary weapon and backpack. Applying the same selection leaves gear alone.
+- Rifleman can take standard and Engineer backpacks, mine detectors, designator
+  batteries, and painkillers. The Fusion Cutter and its batteries require
+  Engineer permission. Rocket jetpacks require Lancer.
+- Updated jetpack flight and storage by family. Centurios packs use the
+  existing fuel cans and show a stable fuel percentage on the full HUD.
+- The Rook PX-10 and Acklay LIU now spawn with ammo tins, medical supplies,
+  and four RPS-6 disposables.
+- Removed redundant House Karr prefixes from vehicle names and fixed
+  Detonator Pack availability in the arsenal.
+
 ## 1.3.5.4 - November 28, 2026
 
 - Added Trimm Kell's custom armor to the restricted Arsenal. Textures by Varen.
