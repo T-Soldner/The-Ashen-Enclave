@@ -24,7 +24,7 @@
 
 ## 1.3.5.4 - November 28, 2026
 
-- Added Trimm Kell's custom armor to the restricted Arsenal. Textures by Varen.
+- Added Trimm Kell's custom armor to the restricted Arsenal. Textures by Jimbo and Kiera.
 - Updated Trimm's Freelancer wearable to equip his custom armor with his
   existing helmet, rangefinder, and black undersuit.
 

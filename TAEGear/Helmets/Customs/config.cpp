@@ -35,6 +35,7 @@ class CfgPatches {
 			"tae_bingo_helmet",
 			"tae_foxx_helmet",
 			"tae_fade_helmet",
+			"tae_shogun_helmet",
 			"tae_juno_helmet",
 			"tae_galaxy_helmet",
 			"tae_varen_helmet",
@@ -760,6 +761,21 @@ class CfgWeapons {
 			hiddenSelections[] = {"camo1","camo2"};
 			hiddenSelectionsTextures[] = {"TAEGear\data\Fade\BM_Helmet_Fade_co.paa", "TAEGear\data\Fade\BM_Visor_Fade_co.paa"};
 			hiddenSelectionsMaterials[] = {"TAEGear\data\Fade\BM_Helmet_Fade.rvmat", "TAEGear\data\Fade\BM_Visor_Fade.rvmat"};
+		};
+	};
+	class tae_shogun_helmet : tae_helmet_gunslinger_vet {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Shogun";
+		displayName = "Shogun's Gunslinger Veteran Helmet";
+		hiddenSelections[] = {"camo1", "camo2"};
+		hiddenSelectionsTextures[] = {"TAEGear\data\Shogun\GSV_Helmet_Shogun_co.paa", "TAEGear\data\Shogun\GSV_Visor_Shogun_co.paa"};
+		hiddenSelectionsMaterials[] = {"TAEGear\data\Shogun\GSV_Helmet_Shogun.rvmat", "TAEGear\data\Shogun\GSV_Visor_Shogun.rvmat"};
+		class ItemInfo : ItemInfo {
+			hiddenSelections[] = {"camo1", "camo2"};
+			hiddenSelectionsTextures[] = {"TAEGear\data\Shogun\GSV_Helmet_Shogun_co.paa", "TAEGear\data\Shogun\GSV_Visor_Shogun_co.paa"};
+			hiddenSelectionsMaterials[] = {"TAEGear\data\Shogun\GSV_Helmet_Shogun.rvmat", "TAEGear\data\Shogun\GSV_Visor_Shogun.rvmat"};
 		};
 	};
 	class tae_nova_helmet : tae_helmet_ls_armorer {

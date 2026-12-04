@@ -23,7 +23,19 @@ if (isServer) then {
 	} forEach getArray (configFile >> "CfgTAESpecializations" >> "certifications");
 	TAE_specializationAssignments = _assignments;
 	TAE_specializationCertifications = _certifications;
+	private _wearables = createHashMap;
+	{
+		if (_x isEqualTypeParams ["", "", "", ""]) then {
+			_x params ["_uid", "_uniform", "_vest", "_helmet"];
+			if (_uid != "" && {[_uniform, _vest, _helmet] findIf {
+				_x != "" && {!isClass (configFile >> "CfgWeapons" >> _x)}
+			} < 0}) then {
+				_wearables set [_uid, [_uniform, _vest, _helmet]];
+			};
+		};
+	} forEach getArray (configFile >> "CfgTAEJoinWearables" >> "assignments");
 	[{
+		(_this select 0) params ["_wearables"];
 		{
 			private _uid = getPlayerUID _x;
 			if (_uid != "") then {
@@ -33,6 +45,15 @@ if (isServer) then {
 				};
 				private _trained = TAE_specializationCertifications getOrDefault [_uid, []];
 				private _owner = owner _x;
+				private _preset = _wearables getOrDefault [_uid, []];
+				if !((_x getVariable ["TAE_joinWearableDelivery", []]) isEqualTo [_owner, _preset]) then {
+					_x setVariable ["TAE_joinWearableDelivery", [_owner, _preset]];
+					if (_owner == 2) then {
+						_x setVariable ["TAE_joinWearablePreset", _preset];
+					} else {
+						_x setVariable ["TAE_joinWearablePreset", _preset, _owner];
+					};
+				};
 				if !((_x getVariable ["TAE_specializationDelivery", []]) isEqualTo [_owner, _trained]) then {
 					_x setVariable ["TAE_specializationDelivery", [_owner, _trained]];
 					if (_owner == 2) then {
@@ -43,7 +64,7 @@ if (isServer) then {
 				};
 			};
 		} forEach allPlayers;
-	}, 2] call CBA_fnc_addPerFrameHandler;
+	}, 2, [_wearables]] call CBA_fnc_addPerFrameHandler;
 };
 
 if (hasInterface) then {

@@ -19,6 +19,11 @@ class ExportTests(unittest.TestCase):
                     ('42','3','["medic"]','["medic"]'), ('43','4','["medic"]','["medic"]');
             """)
             result = export(db, 42)
+            combined = export(db, 42, {"76561198000000001": ["", "", "tae_shogun_helmet"]})
+            self.assertIn(result, combined)
+            self.assertIn('{"76561198000000001","","","tae_shogun_helmet"}', combined)
+            with self.assertRaises(ValueError):
+                export(db, 42, {"76561198000000001": ["", "", 'bad"class']})
         self.assertIn('{"76561198000000001",{"communications","marksman","phoenix"}}', result)
         self.assertIn('{"76561198000000002",{"pilot"}}', result)
         self.assertIn('{"76561198000000001",{"communications","marksman","phoenix","sniper"}}', result)

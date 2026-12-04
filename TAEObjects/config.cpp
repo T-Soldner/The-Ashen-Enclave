@@ -156,6 +156,7 @@ class CfgFunctions {
 			class aircraftViVCrateRequest {};
 			class getResupplyCrateClasses {};
 			class applyWearableLoadout {};
+			class applyJoinWearable {};
 			class fullHealPlayer {};
 			class initRestrictedArsenal {};
 			class getArsenalItems {};
@@ -790,6 +791,9 @@ class CfgVehicles {
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTrimmArmor, "Put On Trimm Kell's Armor")
                     statement = "[_player,'tae_trimm_armor','tae_trimm_helmet','tgf_nvg_boba','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
                 };
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnShogunHelmet, "Put On Shogun's Gunslinger Veteran Helmet")
+					statement = "if (local _player) then {removeHeadgear _player; _player addHeadgear 'tae_shogun_helmet'};";
+				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnFadeArmor, "Put On Fade's Armor")
 					statement = "[_player,'tae_karr_armor_medium_ma','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
 				};
