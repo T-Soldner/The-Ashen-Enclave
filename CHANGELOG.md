@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.6.2 - December 5, 2026
+
+- Civilian spawners now look farther inside their configured area when there
+  isn't enough clear ground near the module icon.
+- Civilian spawner areas can now be rectangular as well as elliptical in Eden.
+
+## 1.3.6.1 - December 4, 2026
+
+- Missions can automatically equip assigned wearables on first join without
+  replacing players' backpacks or weapons.
+- Added Shogun's Gunslinger Veteran Helmet to the restricted arsenal and
+  Freelancer wearables. Texture by Shogun.
+- Corrected Trimm Kell's custom armor credits to Jimbo and Kiera.
+
 ## 1.3.6.0 - December 1, 2026
 
 - Hotfix: restored gear in the specialization crate and locker while keeping

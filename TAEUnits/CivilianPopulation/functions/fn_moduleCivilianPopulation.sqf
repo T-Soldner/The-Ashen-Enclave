@@ -32,6 +32,7 @@ _logic setVariable ["TAE_populationStarted", true];
         params ["_nearIcon", ["_driving", false]];
         private _result = [];
         for "_attempt" from 1 to 60 do {
+            if (_result isNotEqualTo []) exitWith {};
             private _spawnRadius = if (_driving) then {15 + _vehicleCount * 3} else {15};
             private _sampleA = if (_nearIcon) then {_a min _spawnRadius} else {_a * 0.95};
             private _sampleB = if (_nearIcon) then {_b min _spawnRadius} else {_b * 0.95};
@@ -58,10 +59,19 @@ _logic setVariable ["TAE_populationStarted", true];
         _result
     };
 
+    private _sampleSpawn = {
+        params ["_driving"];
+        private _pos = [true, _driving] call _sample;
+        if (_pos isEqualTo []) then {
+            _pos = [false, _driving] call _sample;
+        };
+        _pos
+    };
+
     // Reserve vehicle clearance before pedestrians occupy the spawn area.
     for "_i" from 1 to _vehicleCount do {
         if (isNull _logic || {_vehiclePool isEqualTo []}) exitWith {};
-        private _pos = [true, true] call _sample;
+        private _pos = [true] call _sampleSpawn;
         if (_pos isNotEqualTo []) then {
             private _vehicle = createVehicle [selectRandom _vehiclePool, _pos, [], 0, "NONE"];
             _vehicle setDir _angle;
@@ -97,7 +107,7 @@ _logic setVariable ["TAE_populationStarted", true];
     private _footCount = 0;
     for "_i" from 1 to _count do {
         if (isNull _logic) exitWith {};
-        private _pos = [true] call _sample;
+        private _pos = [false] call _sampleSpawn;
         if (_pos isNotEqualTo []) then {
             private _group = grpNull;
             private _unit = objNull;
@@ -121,7 +131,7 @@ _logic setVariable ["TAE_populationStarted", true];
         };
     };
     if (_footCount < _count) then {
-        diag_log format ["[TAE] Civilian population: spawned %1/%2 pedestrians; insufficient safe ground near module.", _footCount, _count];
+        diag_log format ["[TAE] Civilian population at %1: spawned %2/%3 pedestrians; insufficient safe ground in module area.", _center, _footCount, _count];
     };
     _logic setVariable ["TAE_populationUnits", _units];
     _logic setVariable ["TAE_populationVehicles", _vehicles];

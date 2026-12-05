@@ -29,6 +29,7 @@ class CfgVehicles {
         isTriggerActivated = 0;
         isDisposable = 0;
         canSetArea = 1;
+        canSetAreaShape = 1;
         canSetAreaHeight = 0;
         class AttributeValues { size3[] = {100,100,-1}; };
         // Do not expose AttributesBase's helper templates as editable attributes.
