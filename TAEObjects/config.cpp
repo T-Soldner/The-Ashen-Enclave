@@ -164,6 +164,7 @@ class CfgFunctions {
 			class getSpecializationArsenalItems {};
 			class openSpecializationArsenal {};
 			class initSpecializations { postInit = 1; };
+			class initJetpackRocketDefault { postInit = 1; };
 			class showSpecializations {};
 			class selectSpecializations {};
 			class initAmmoCrate {};
@@ -777,7 +778,7 @@ class CfgVehicles {
 
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnValeriaArmor, "Put On Valeria's Armor")
-                    statement = "[_player,'tae_varen_niteowl_armor','tae_valeria_helmet','tae_dark_red_rangefinder','','tae_uniform_dark_red_female'] call TAE_fnc_applyWearableLoadout";
+                    statement = "[_player,'tae_varen_niteowl_armor',headgear _player,'tae_dark_red_rangefinder','','tae_uniform_dark_red_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
                 TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNovaArmor, "Put On Nova's Armor")

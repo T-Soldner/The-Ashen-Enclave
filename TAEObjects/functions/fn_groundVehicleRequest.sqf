@@ -23,7 +23,8 @@ private _near = nearestObjects [_pad, ["Air", "LandVehicle", "Ship", "CAManBase"
 _near = _near select {abs ((getPosASL _x # 2) - (getPosASL _pad # 2)) < 15};
 if (_near isNotEqualTo []) exitWith {["Clear people, vehicles and wrecks from the spawn area first."] call _notify;};
 _pad setVariable ["TAE_aircraftBusy", true, true];
-private _vehicle = [_class, _pad] call TAE_fnc_spawnTerminalVehicle;
+private _clearHull = _class == "TAE_PX10_R3" || {(toLower _class) find "tae_pkv5_" == 0};
+private _vehicle = [_class, _pad, _clearHull] call TAE_fnc_spawnTerminalVehicle;
 if (!isNull _vehicle) then {
     ["Vehicle ready. Move it clear before requesting another."] call _notify;
 } else {["Vehicle creation failed."] call _notify;};

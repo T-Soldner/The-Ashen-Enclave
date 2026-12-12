@@ -26,7 +26,7 @@ if !(_request in ["service", "repair", "refuel", "rearm", "pylon"]) exitWith {
     _near = (nearestObjects [_pad, ["Air", "LandVehicle", "Ship", "CAManBase"], _radius, true]) select {abs ((getPosASL _x # 2) - (getPosASL _pad # 2)) < 15};
     if (_near isNotEqualTo []) exitWith {["Pad occupied. Clear people, vehicles and wrecks first."] call _notify;};
     _pad setVariable ["TAE_aircraftBusy", true, true];
-    private _aircraft = [_request, _pad] call TAE_fnc_spawnTerminalVehicle;
+    private _aircraft = [_request, _pad, true] call TAE_fnc_spawnTerminalVehicle;
     if (!isNull _aircraft) then {
         ["Aircraft ready on pad."] call _notify;
     } else {["Aircraft creation failed."] call _notify;};

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.6.3 - December 11, 2026
+
+- Added Andora's standard and long-range JT-12 jetpacks. Textures by Edonn.
+- Adjusted exhaust alignment on the JT-12, Z-6, and Z-12.
+- Added visor low-light controls and a HUD readout. Strength starts at 45%,
+  adjusts up to 80%, and restores automatic exposure when disabled.
+- Added both LFP Westar carbines and the disposable RPS-6 to Rifleman access.
+- Fresh TAE rocket jetpacks default to AT ammunition.
+- Adjusted terminal spawn height for aircraft and the Rook and PK-V5 vehicles.
+- Retired Valeria's custom helmet from the mod.
+
 ## 1.3.6.2 - December 5, 2026
 
 - Civilian spawners now look farther inside their configured area when there

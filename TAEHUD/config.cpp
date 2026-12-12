@@ -45,6 +45,7 @@ class CfgFunctions
 			class hudInitClient {};
 			class hudInitSquadControls {};
 			class hudMonitor {};
+			class hudLowLight {};
 			class hudOnLoad {};
 			class hudOnUnload {};
 			class hudPublishIdentityColor {};

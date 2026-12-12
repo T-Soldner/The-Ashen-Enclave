@@ -30,6 +30,8 @@ class CfgPatches {
 			"tae_hondo_JT13",
 			"tae_hondo_JT13_LR",
 			"tae_stasik_JT12",
+			"tae_andora_JT12",
+			"tae_andora_JT12_LR",
 			"tae_jimothy_JT12",
 			"tae_frenk_JT12",
 			"tae_hades_JT12",
@@ -193,7 +195,8 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo", "Stasik", "Edonn", "Nova", "Jimothy", "Frenk", "Hades" };
+				values[] = { "Hondo", "Stasik", "Edonn", "Nova", "Jimothy", "Frenk", "Hades", "Andora" };
+				class Andora { label = "Andora"; };
 				class Hades { label = "Hades"; };
 				class Frenk { label = "Frenk"; };
 				class Jimothy { label = "Jimothy"; };
@@ -261,6 +264,8 @@ class XtdGearInfos {
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_hondo_JT13, "Hondo", "No")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_hondo_JT13_LR, "Hondo", "Yes")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_stasik_JT12, "Stasik", "No")
+		TAE_CUSTOM_BACKPACK_ARSENAL(tae_andora_JT12, "Andora", "No")
+		TAE_CUSTOM_BACKPACK_ARSENAL(tae_andora_JT12_LR, "Andora", "Yes")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_stasik_JT12_LR, "Stasik", "Yes")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_edonn_JT13_LR, "Edonn", "Yes")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_edonn_JT13, "Edonn", "No")
@@ -327,6 +332,9 @@ class CfgVehicles {
 		picture = "\knd_jetpacks\data\JT12_icon_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\jt12\jt12.p3d";
+		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
+		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, 0};
+		CJETPACK_nozzleOffsetRight[] = {0.03, 0, 0};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"\knd_jetpacks\data\jt12\rocket_co.paa","\knd_jetpacks\data\jt12\pack_co.paa"};
 		maximumload = 200;
@@ -373,6 +381,9 @@ class CfgVehicles {
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "knd_jetpacks\data\z6\z6_final.p3d";
+		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
+		CJETPACK_nozzleOffsetLeft[] = {-0.11, 0, 0.02};
+		CJETPACK_nozzleOffsetRight[] = {0.11, 0, 0.02};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z6\Rocket_co.paa","knd_jetpacks\data\Z6\pack_co.paa"};
 		maximumload = 250;
@@ -383,6 +394,9 @@ class CfgVehicles {
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "knd_jetpacks\data\z12\pack.p3d";
+		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
+		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, -0.05};
+		CJETPACK_nozzleOffsetRight[] = {0.03, 0, -0.05};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z12\Rocket_co.paa","knd_jetpacks\data\Z12\pack_co.paa"};
 		maximumload = 250;
@@ -544,6 +558,26 @@ class CfgVehicles {
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\Jimothy\JT12_Rocket_Jimothy.paa",
 			"TAEGear\data\Jimothy\JT12_Pack_Jimothy.paa"
+		};
+	};
+	class tae_andora_JT12 : tae_jetpack_JT12 {
+		scope = 2;
+		author = "Kandosii Mod Devs and Edonn";
+		displayName = "Andora's JT-12 Jetpack";
+		descriptionShort = "Andora's JT-12 Jetpack";
+		hiddenSelectionsTextures[] = {
+			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"TAEGear\data\Andora\JT12_Pack_co.paa"
+		};
+	};
+	class tae_andora_JT12_LR : tae_jetpack_JT12_LR {
+		scope = 2;
+		author = "Kandosii Mod Devs and Edonn";
+		displayName = "Andora's JT-12 Jetpack LR";
+		descriptionShort = "Andora's JT-12 Jetpack LR";
+		hiddenSelectionsTextures[] = {
+			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"TAEGear\data\Andora\JT12_RTO_Pack_co.paa"
 		};
 	};
 	class tae_stasik_JT12 : tae_jetpack_JT12 {

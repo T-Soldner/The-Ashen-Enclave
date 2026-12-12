@@ -11,26 +11,26 @@ private _rifles = [
 	"JMSLLTE_a280cr", "JMSLLTE_a475", "JMSLLTE_dh17rifle", "JMSLLTE_dh17",
 	"IDA_E10", "IDA_E22", "JMSLLTE_ee3", "JMSLLTE_f78", "IDA_Galaar15", "JLTS_SBB3",
 	"ls_weapon_westar35c", "ls_weapon_westar35s", "ls_weapon_zh73", "IDA_DC15S", "IDA_DC15A",
-	"IDA_E11D", "knd_ee3B"
+	"IDA_E11D", "knd_ee3B", "LFP_westarcarabine", "LFP_westarcarabinev2"
 ];
 private _sharedAmmo = [
 	"JMSLLTE_HH12_AT_Mag", "JMSLLTE_HH12_AA_Mag", "IDA_PLX1_Rocket",
 	"knd_z6rocket", "knd_z6rocket_AA", "knd_z6rocket_AT",
-	"MineDetector", "Laserbatteries", "ACE_painkillers"
+	"MineDetector", "Laserbatteries", "ACE_painkillers", "3AS_RPS6_G"
 ];
 private _riflemanBackpacks = ["tae_modular_pack", "tae_modular_pack_female", "tae_modular_pack_engi", "tae_modular_pack_engi_female"];
 private _rules = [
 	[["phoenix"], ["tae_jetpack_JT12", "tae_jetpack_JT13", "tae_jetpack_MSEJT4", "tae_hondo_JT13",
-		"tae_stasik_JT12", "tae_jimothy_JT12", "tae_frenk_JT12", "tae_hades_JT12", "tae_edonn_JT13"]],
+		"tae_stasik_JT12", "tae_jimothy_JT12", "tae_frenk_JT12", "tae_hades_JT12", "tae_edonn_JT13", "tae_andora_JT12"]],
 	[["phoenix","communications"], ["tae_jetpack_JT12_LR", "tae_jetpack_JT13_LR", "tae_jetpack_MSEJT4_LR",
-		"tae_hondo_JT13_LR", "tae_stasik_JT12_LR", "tae_edonn_JT13_LR"]],
+		"tae_hondo_JT13_LR", "tae_stasik_JT12_LR", "tae_edonn_JT13_LR", "tae_andora_JT12_LR"]],
 	[["lancer"], ["tae_jetpack_Z4", "tae_jetpack_Z6", "tae_jetpack_Z12", "tae_nova_Z6"]],
 	[["phoenix"], ["knd_jetpacks_fuelCan"]],
 	[["lancer"], ["knd_jetpacks_fuelCan"]],
 	[["communications"], ["tae_modular_pack_lr", "tae_modular_pack_lr_female"]],
 	[["marksman"], ["JLTS_DW32S", "JMSLLTE_T21BlasterRifle", "JMSLLTE_T21BlasterRifle_old",
 		"JMSLLTE_T21BBlasterRifle", "JMSLLTE_a310", "mti_armoury_weapon_br_77_wood", "mti_armoury_weapon_br_77_metal", "knd_MK"]],
-	[["at_aa"], ["JMSLLTE_HH12_launcher", "IDA_PLX1", "3AS_RPS6_G"]],
+	[["at_aa"], ["JMSLLTE_HH12_launcher", "IDA_PLX1"]],
 	[["grenadier"], ["3AS_A280_GL", "3AS_DP23_GL", "3AS_E11_GL", "IDA_E10_UGL", "IDA_DC15S_UGL",
 		"3AS_MPL_F", "mti_armoury_weapon_Bowcaster", "knd_EE2"]],
 	[["cqc"], ["3AS_DP23_F", "3AS_ScatterGun_F", "JMSLLTE_ee4", "IDA_DC23", "KND_SX21_Base", "knd_ppsh"]],

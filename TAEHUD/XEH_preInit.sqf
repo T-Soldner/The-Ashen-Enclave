@@ -83,6 +83,32 @@ if (_defaultFont < 0) then {_defaultFont = (_hudFonts find "RobotoCondensed") ma
 	[DIK_TAB, [false, false, false]]
 ] call CBA_fnc_addKeybind;
 
+[
+	"The Ashen Enclave",
+	"TAE_HUD_ToggleLowLight",
+	["Toggle Visor Low Light", "Toggles the first-person visor brightness boost."],
+	{
+		if (isNull (uiNamespace getVariable ["TAE_HUD_display", displayNull])) exitWith {};
+		missionNamespace setVariable ["TAE_HUD_lowLightRequested", !(missionNamespace getVariable ["TAE_HUD_lowLightRequested", false])];
+		[] call TAE_fnc_hudLowLight;
+	},
+	{},
+	[DIK_L, [true, false, false]]
+] call CBA_fnc_addKeybind;
+
+{
+	_x params ["_id", "_label", "_key", "_action"];
+	[
+		"The Ashen Enclave", _id, _label,
+		_action,
+		{},
+		[_key, [true, true, false]]
+	] call CBA_fnc_addKeybind;
+} forEach [
+	["TAE_HUD_LowerLowLight", "Lower Visor Low-Light Strength", DIK_LEFT, {[false, -5] call TAE_fnc_hudLowLight}],
+	["TAE_HUD_RaiseLowLight", "Raise Visor Low-Light Strength", DIK_RIGHT, {[false, 5] call TAE_fnc_hudLowLight}]
+];
+
 {
 	_x params ["_setting", "_label", "_description"];
 	[

@@ -1,6 +1,7 @@
 private _unit = player;
 private _display = uiNamespace getVariable ["TAE_HUD_display", displayNull];
 if (isNull _display || {isNull _unit}) exitWith {};
+[] call TAE_fnc_hudLowLight;
 
 [_display] call TAE_fnc_hudUpdateSquad;
 

@@ -39,7 +39,6 @@ class CfgPatches {
 			"tae_juno_helmet",
 			"tae_galaxy_helmet",
 			"tae_varen_helmet",
-			"tae_valeria_helmet",
 			"tae_keira_helmet",
 			"tae_vario_helmet",
 			"tae_haranverd_traditional_helmet",
@@ -108,13 +107,12 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo","Edonn","Nox","Juno","Galaxy","Valeria","Nova","Trimm","Samantha","Fade" };
+				values[] = { "Hondo","Edonn","Nox","Juno","Galaxy","Nova","Trimm","Samantha","Fade" };
 				class Fade { label = "Fade"; };
 				class Samantha { label = "Samantha"; };
 				class Trimm { label = "Trimm"; };
 				class Juno { label = "Juno"; };
 				class Galaxy { label = "Galaxy"; };
-				class Valeria { label = "Valeria"; };
 				class Nova { label = "Nova"; };
 
 				class Hondo {
@@ -433,10 +431,6 @@ class XtdGearInfos {
 		class tae_dark_red_rangefinder {
 			model = "TAE_nvgs";
 			owner = "DarkRed";
-		};
-		class tae_valeria_helmet {
-			model = "TAE_freelancer_helmets";
-			owner = "Valeria";
 		};
 		class tae_keira_helmet {
 			model = "TAE_rook_helmets";
@@ -1216,25 +1210,6 @@ class CfgWeapons {
 			hiddenSelections[] = {"camo1"};
 			hiddenSelectionsTextures[] = { "TAEGear\data\Varen\TRAD_Rangefinder_Varen_co.paa" };
 			modelOff = "\z\tgf\addons\nvg\rangefinder_r\rangefinder_off_r.p3d";
-		};
-	};
-	class tae_valeria_helmet : tae_helmet_viper {
-		scope = 2;
-		scopeArsenal = 2;
-		scopeCurator = 2;
-		author = "Valeria";
-		displayName = "Valeria's Viper Helmet";
-		hiddenSelections[] = {"camo1","camo2"};
-		hiddenSelectionsTextures[] = {
-			"TAEGear\data\Varen\VPR_Helmet_Valeria_co.paa",
-			"\z\tgf\addons\helmets\viper\data\camo2_co.paa"
-		};
-		class ItemInfo : ItemInfo {
-			hiddenSelections[] = {"camo1","camo2"};
-			hiddenSelectionsTextures[] = {
-				"TAEGear\data\Varen\VPR_Helmet_Valeria_co.paa",
-				"\z\tgf\addons\helmets\viper\data\camo2_co.paa"
-			};
 		};
 	};
 	class tae_keira_helmet: tae_helmet_pilot {

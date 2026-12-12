@@ -1,3 +1,4 @@
+[true] call TAE_fnc_hudLowLight;
 if !(uiNamespace getVariable ["TAE_HUD_visible", false]) exitWith
 {
 	[] call TAE_fnc_hudStopHandlers;
