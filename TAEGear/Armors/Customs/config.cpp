@@ -43,7 +43,8 @@ class CfgPatches {
 			"tae_goostivool_armor",
 			"tae_shen_armor",
 			"tae_keira_armor",
-			"tae_trimm_armor"
+			"tae_trimm_armor",
+			"tae_fade_armor"
 		};
 	};
 };
@@ -94,7 +95,7 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Trimm" };
+				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Trimm", "Fade" };
 				class Juno { label = "Juno"; };
 				class Galaxy { label = "Galaxy"; };
 				class Hondo {
@@ -108,6 +109,9 @@ class XtdGearModels {
 				};
 				class Trimm {
 					label = "Trimm";
+				};
+				class Fade {
+					label = "Fade";
 				};
 			};
 		};
@@ -299,6 +303,10 @@ class XtdGearInfos {
 		class tae_trimm_armor {
 			model	= "TAE_freelancer_vests";
 			owner	= "Trimm";
+		};
+		class tae_fade_armor {
+			model	= "TAE_freelancer_vests";
+			owner	= "Fade";
 		};
 		//Acklay
 		class tae_towi_armor { model = "TAE_acklay_vests"; owner = "Towi"; };
@@ -661,6 +669,28 @@ class CfgWeapons {
 			hiddenSelectionsTextures[] = {
 				"TAEGear\data\Trimm\TRAD_Armor_Trimm_co.paa",
 				"TAEGear\data\Trimm\TRAD_Brace_Trimm_co.paa"
+			};
+		};
+	};
+	
+	//Fade
+	class tae_fade_armor : tae_armor_war_chief {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Jimbo";
+		displayName = "Fade's Armor";
+		hiddenSelections[] = {"camo1","camo2"};
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Fade\WAR_Armor_Fade_co.paa",
+			"TAEGear\data\Fade\WAR_Brace_Fade_co.paa"
+		};
+
+		class ItemInfo : ItemInfo {
+			hiddenSelections[] = {"camo1","camo2"};
+			hiddenSelectionsTextures[] = {
+				"TAEGear\data\Fade\WAR_Armor_Fade_co.paa",
+				"TAEGear\data\Fade\WAR_Brace_Fade_co.paa"
 			};
 		};
 	};
