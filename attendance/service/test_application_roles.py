@@ -84,12 +84,18 @@ class AdmissionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.run(lambda db: db.execute("SELECT count(*) FROM members").fetchone()[0]),0)
 
     async def test_onboarding_failure_pending_then_resume_without_roles_repeated(self):
+        welcomed = []
+        async def welcome(member):
+            self.assertEqual(self.status(),"approved")
+            welcomed.append(member)
+        self.admissions.welcome = welcome
         async def fail(*args):
             raise ValueError("Sheet unavailable")
         self.admissions.onboard = fail
         with self.assertRaises(ValueError):
             await self.admissions.approve(DID,"1")
         self.assertEqual(self.status(),"pending")
+        self.assertEqual(welcomed,[])
         async def succeed(*args):
             return "Attendance registration verified."
         self.admissions.onboard = succeed
@@ -97,6 +103,18 @@ class AdmissionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("registration verified",result)
         self.assertEqual(self.status(),"approved")
         self.assertEqual(self.transport.calls,1)
+        with self.assertRaisesRegex(ValueError,"no longer pending"):
+            await self.admissions.approve(DID,"1")
+        self.assertEqual(welcomed,[DID])
+
+    async def test_welcome_failure_does_not_undo_approval(self):
+        async def welcome(member):
+            raise RuntimeError("simulated send failure")
+        self.admissions.welcome = welcome
+        with self.assertLogs(application_roles.log,level="ERROR"):
+            result = await self.admissions.approve(DID,"1")
+        self.assertIn("Welcome announcement could not be confirmed",result)
+        self.assertEqual(self.status(),"approved")
 
     async def test_only_unassigned_applicants_can_be_accepted(self):
         self.transport.roles.discard(applications.UNASSIGNED_ROLE)

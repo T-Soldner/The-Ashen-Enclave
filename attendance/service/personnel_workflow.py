@@ -191,11 +191,11 @@ class Workflow:
             old_certified = set(old["certified"]) if old else old_primary
             points = policy.validate_training(certified,primaries,old_certified,old_primary,
                                                policy.pilot_allowed(admin,actor_roles))
-            changing_pilot_roles = any((policy.SPECIALIZATIONS[key][2] in actual) != (key in primaries) for key in policy.PILOTS)
+            desired_roles = policy.primary_role_ids(primaries)
+            expected_roles = policy.primary_role_ids(old_primary)
+            changing_pilot_roles = policy.SPECIALIZATIONS[policy.PILOT_ROLE_KEY][2] in (actual ^ desired_roles)
             if changing_pilot_roles and not policy.pilot_allowed(admin,actor_roles):
                 raise ValueError("Only administrators or Shyyyo Clan Leaders may change pilot Discord roles.")
-            desired_roles = {policy.SPECIALIZATIONS[key][2] for key in primaries if policy.SPECIALIZATIONS[key][2]}
-            expected_roles = {policy.SPECIALIZATIONS[key][2] for key in old_primary if policy.SPECIALIZATIONS[key][2]}
             payload = {"name":member["name"],"certified":sorted(certified),"primaries":sorted(primaries),
                        "actor":str(actor),"revision":revision,"points":points}
             job = await self.db(lambda db: db.execute("SELECT payload,state FROM training_jobs WHERE guild=? AND member=?",(self.guild,str(member_id))).fetchone())

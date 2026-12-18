@@ -173,6 +173,21 @@ def holiday_dates(db, start_day, end_day):
         (start_day.isoformat(), end_day.isoformat()))}
 
 
+def double_credit_operations(db, start_day, end_day):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='double_credit_operations'").fetchone():
+        return set()
+    return {row[0] for row in db.execute(
+        "SELECT operation FROM double_credit_operations WHERE substr(operation,1,10) BETWEEN ? AND ?",
+        (start_day.isoformat(), end_day.isoformat()))}
+
+
+def finalized_credit_total(db, guild_id, *, steam_id=None, discord_id=None):
+    column, identifier = ("steam_id", steam_id) if steam_id is not None else ("discord_id", discord_id)
+    return db.execute(f"""SELECT COALESCE(SUM(1 + (d.operation IS NOT NULL)), 0)
+        FROM operation_credits c LEFT JOIN double_credit_operations d ON d.operation=c.operation
+        WHERE c.guild_id=? AND c.{column}=? AND c.status='attended'""", (str(guild_id), identifier)).fetchone()[0]
+
+
 def report(db, start_day, end_day, now=None):
     now = now or dt.datetime.now(UTC)
     if start_day > end_day or (end_day - start_day).days > 366:
@@ -181,6 +196,7 @@ def report(db, start_day, end_day, now=None):
     members = db.execute("SELECT steam_id,discord_id,display_name,baseline_ops,tracking_since FROM members WHERE active=1 ORDER BY display_name").fetchall()
     operations = []
     holidays = holiday_dates(db, start_day, end_day)
+    doubled = double_credit_operations(db, start_day, end_day)
     day = start_day
     while day <= end_day:
         for identifier, begin, end in windows(day):
@@ -191,6 +207,7 @@ def report(db, start_day, end_day, now=None):
             if any(value > 300 for value in seconds.values()):
                 operations.append({"operation": identifier, "closed": end <= now, "seconds": seconds,
                                    "holiday": day in holidays,
+                                   "credit_multiplier": 2 if identifier in doubled else 1,
                                    "warnings": warning_messages(warnings, begin, end)})
         day += dt.timedelta(days=1)
     results = []
@@ -199,7 +216,7 @@ def report(db, start_day, end_day, now=None):
         excuses = db.execute("SELECT member_id,start_date,end_date FROM loa_messages WHERE status='accepted'").fetchall()
     for uid, discord, name, baseline, since in members:
         recent = [op for op in operations if op["closed"] and uid in op["seconds"]]
-        earned = sum(op["closed"] and op["seconds"].get(uid, 0) > 300 for op in operations)
+        earned = sum(op["credit_multiplier"] for op in operations if op["closed"] and op["seconds"].get(uid, 0) > 300)
         # Actual attendance wins over an overlapping LOA, without cancelling other excused dates.
         results.append({"name": name, "steam_id": uid, "discord_id": discord,
                         "baseline_ops": baseline, "earned_in_report_range": earned,

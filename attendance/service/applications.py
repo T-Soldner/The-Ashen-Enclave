@@ -18,7 +18,7 @@ ACTIVE_ROLES = {1477486340072276115,1477486340101902512,1477486340080799940,
                 1477486340051570795,1477486340030333095,1477486339984199938}
 CATEGORIES = ("Active member", "Other Unit Liaison", "Friend of the unit")
 FIELDS = (("source", "How did you find out about the unit?", 400),
-          ("hours", "How many Arma hours do you have?", 12),
+          ("hours", "Arma hours (no commas, e.g. 1500)", 12),
           ("record", "Do you stream or record?", 400),
           ("about", "Tell us about yourself", 1500),
           ("steam", "SteamID64 (17 digits)", 17))
@@ -42,7 +42,7 @@ def validate_answers(category, answers):
         if not re.fullmatch(r"[0-9]{17}",cleaned["steam"]):
             raise ValueError("SteamID64 must be exactly 17 digits, not a username/email.")
         if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?",cleaned["hours"]) or float(cleaned["hours"]) > 100000:
-            raise ValueError("Enter Arma hours as a number between 0 and 100000.")
+            raise ValueError("Enter Arma hours from 0 to 100000 without commas (e.g. 1500 or 1500.5).")
         cleaned["record"] = cleaned["record"].lower()
         if cleaned["record"] not in ("yes","no"):
             raise ValueError("Choose Yes or No for streaming/recording.")

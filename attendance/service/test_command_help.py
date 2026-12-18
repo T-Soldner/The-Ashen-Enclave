@@ -71,7 +71,7 @@ class HelpTests(unittest.TestCase):
 
     def test_exact_member_and_staff_surface(self):
         self.assertEqual({c.name for c in self.public.commands}, {"help", "status", "register", "clan-apply", "training"})
-        self.assertEqual({c.name for c in self.staff.commands}, {"help", "health", "member", "training", "transfer", "review"})
+        self.assertEqual({c.name for c in self.staff.commands}, {"help", "health", "member", "training", "transfer", "review", "op-credit"})
         training = next(c for c in self.staff.commands if c.name == "training")
         self.assertEqual({c.name for c in training.commands}, {"edit", "status"})
 
@@ -83,7 +83,8 @@ class HelpTests(unittest.TestCase):
         self.assertEqual(total, self.before + 3)
         recovery = {c.name: c for c in self.maintenance.commands}
         self.assertEqual({c.name for c in recovery["links"].commands}, {"pending", "approve", "reject"})
-        self.assertEqual({c.name for c in recovery["sheets"].commands}, {"bind", "preview", "init", "sync"})
+        self.assertEqual({c.name for c in recovery["sheets"].commands}, {"bind", "init", "sync"})
+        self.assertEqual({c.name for c in recovery["setup-recovery"].commands}, {"application-pending", "application-review"})
         self.assertEqual({c.name for c in recovery["training"].commands}, {"legacy-import", "legacy-map", "legacy-auto-map"})
 
     def test_members_only_see_member_commands(self):
@@ -105,7 +106,8 @@ class HelpTests(unittest.TestCase):
 
     def test_recruiter_only_sees_authorized_staff_commands(self):
         text = self.text(roles={1477486340101902517})
-        self.assertIn("/tae-maintenance application-review", text)
+        self.assertIn("/tae-maintenance setup-recovery application-review", text)
+        self.assertNotIn("application-pending", text)
         self.assertNotIn("/tae-maintenance links approve", text)
 
     def test_admin_gets_advanced_commands_and_bounded_pages(self):

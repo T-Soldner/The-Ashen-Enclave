@@ -18,6 +18,47 @@ import personnel_sheets as sheets
 
 
 class TrainingEditorPilotTests(unittest.TestCase):
+    def test_admin_role_preview_and_confirm(self):
+        import membership
+        from reserve_preview import RESERVE_ROLE
+        from promotions import RANKS
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        policy.initialize(db)
+        membership.initialize(db)
+        db.executescript("""
+            CREATE TABLE members(discord_id TEXT, active INTEGER);
+            INSERT INTO members VALUES ('2',1);
+            INSERT INTO training_records VALUES ('1','1','A','["medic"]','["medic"]',1,'4','old');
+        """)
+        players = [{"id":"1","name":"A","roles":{policy.HOUSE,policy.SPECIALIZATIONS["heavy"][2]},"bot":False},
+                   {"id":"2","name":"B","roles":{RESERVE_ROLE,RANKS[0]["role"]},"bot":False}]
+        def sync(confirm):
+            with patch.object(sheets,"prepare",return_value=[dict(kind="roster",before={},after={},requests=[])]):
+                return sheets.role_sync(db,SimpleNamespace(writable=True),1,players,3,confirm,True)
+        _,report = sync(False)
+        self.assertEqual(report["1"]["primaries"],["heavy"])
+        self.assertEqual(policy.training_record(db,1,1)["primaries"],["medic"])
+        self.assertIsNone(membership.reserve_record(db,2))
+        players[0]["roles"].add(policy.SPECIALIZATIONS["medic"][2])
+        with self.assertRaisesRegex(ValueError,"preview"):
+            sync(True)
+        players[0]["roles"].remove(policy.SPECIALIZATIONS["medic"][2])
+        sync(True)
+        record = policy.training_record(db,1,1)
+        self.assertEqual(record["primaries"],["heavy"])
+        self.assertEqual(record["certified"],["heavy","medic"])
+        self.assertEqual(membership.reserve_record(db,2),(RANKS[0]["role"],0))
+        self.assertEqual(sync(False)[1], {})
+
+    def test_reserve_is_not_a_pilot_role(self):
+        from reserve_preview import RESERVE_ROLE
+        self.assertNotIn(RESERVE_ROLE, policy.PRIMARY_ROLES)
+        pilot = 1477486340030333099
+        self.assertEqual([k for k,v in policy.SPECIALIZATIONS.items() if v[2] == pilot], ["dropship"])
+        for keys in ({"dropship"}, {"starfighter"}, policy.PILOTS):
+            self.assertEqual(policy.primary_role_ids(keys), {pilot})
+
     def test_member_summary_combines_legacy_pilots_and_separates_certifications(self):
         from personnel_ui import member_training_summary
         summary = member_training_summary({
@@ -403,7 +444,7 @@ class SheetTests(unittest.TestCase):
                 {"properties":{"sheetId":sheets.TRAINING_ID,"title":title,"gridProperties":{"rowCount":1000,"columnCount":21}}}]}
             with patch.object(sheets,"get_json",return_value=metadata),patch.object(sheets,"roster_plan",return_value={"after":{}}),patch.object(sheets,"training_plan",return_value={"kind":"training"}) as build:
                 sheets.prepare(None,SimpleNamespace(session=None),GUILD,[])
-                self.assertEqual(build.call_args.args[-1],title)
+                self.assertEqual(build.call_args_list[0].args[-1],title)
 
     def test_training_range_quotes_apostrophes(self):
         self.assertEqual(sheets.training_range("Unit's Qualifications"),"'Unit''s Qualifications'!A1:U1000")
@@ -523,6 +564,15 @@ class SheetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sheets.apply(db,google,[plan],initialize=True)
 
+    def test_reserve_members_are_not_listed_on_unit_roster(self):
+        from reserve_preview import RESERVE_ROLE
+
+        reserve = dict(id="1", name="Reservist", bot=False, roles={policy.HOUSE, RESERVE_ROLE})
+        active = dict(id="2", name="Active", bot=False, roles={policy.HOUSE})
+        desired = sheets.roster_cells([reserve, active], roster_values())
+        self.assertIn("Active", desired.values())
+        self.assertNotIn("Reservist", desired.values())
+
     def test_only_allowed_roster_cells_managed_and_leadership_preserved(self):
         values = roster_values()
         members = [dict(id="1",name="Acklay Leader",roles={policy.HOUSE,policy.CLANS["acklay"]["role"],policy.LEADER},bot=False),
@@ -597,7 +647,7 @@ class SheetTests(unittest.TestCase):
         db.execute("INSERT INTO training_records VALUES (?,?,?,?,?,1,?,?)",
                    (GUILD,"1","Pilot Name",both,both,"trainer","2026-11-02"))
         with patch.object(sheets,"read",return_value=[sheets.LEGACY_HEADERS]):
-            plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[],True)
+            plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Pilot Name","roles":set()}],True)
         self.assertEqual(len(plan["after"][0]),20)
         self.assertIn("Pilot",plan["after"][0])
         self.assertNotIn("Dropship Pilot",plan["after"][0])
@@ -613,7 +663,7 @@ class SheetTests(unittest.TestCase):
         self.addCleanup(db.close)
         policy.initialize(db)
         db.execute("INSERT INTO training_records VALUES (?,?,?,?,?,1,?,?)",(GUILD,"1","Name",json.dumps(["medic","marksman"]),json.dumps(["medic"]),"trainer","2026-11-02"))
-        plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[],False)
+        plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Name","roles":set()}],False)
         request = next(request["updateCells"] for request in plan["requests"] if "updateCells" in request)
         cells = request["rows"][1]["values"]
         primary = cells[3+sheets.SPECS.index("medic")]
@@ -621,3 +671,39 @@ class SheetTests(unittest.TestCase):
         self.assertIn("Primary",primary["note"])
         self.assertIn("Certified",certified["note"])
         self.assertNotEqual(primary["userEnteredFormat"]["backgroundColor"],certified["userEnteredFormat"]["backgroundColor"])
+
+    def test_training_tracker_order_and_departure_archive(self):
+        with sqlite3.connect(":memory:") as db:
+            policy.initialize(db)
+            rows = [
+                ("1","[MA] Zulu",None), ("2","[MV] Alpha",None), ("3","[MA] Gone",None),
+                ("4","Shyyyo Pilot","shyyyo"), ("5","New Clan Member","new"),
+                ("6","Rook Member","rook"), ("7","Acklay Member","acklay"),
+                ("8","[FD] Able","rook"), ("9","[MV] Zulu","rook"),
+                ("10","[RM] Rex","rook"), ("11","[FD] Aaron",None),
+                ("12","[MV] Baker","rook"), ("13","Pending Clan Member",None),
+                ("14","[FD] Leader","rook"), ("15","[MR] Second","rook"),
+            ]
+            for uid,name,_ in rows:
+                db.execute("INSERT INTO training_records VALUES (?,?,?,?,?,1,?,?)",
+                           (GUILD,uid,name,'["medic"]','[]',"trainer","2026-11-02"))
+            clans = {**policy.CLANS, "new":{"name":"New Clan","role":123}}
+            members = [{"id":uid,"name":name,"roles":{clans[key]["role"]} if key else set()}
+                       for uid,name,key in rows if uid != "3"]
+            from reserve_preview import RESERVE_ROLE
+            next(member for member in members if member["id"] == "1")["roles"].add(RESERVE_ROLE)
+            extra_roles = {"13": 1477486340080799944, "14": policy.LEADER, "15": policy.SECOND}
+            for member in members:
+                if member["id"] in extra_roles:
+                    member["roles"].add(extra_roles[member["id"]])
+            with patch.object(policy,"CLANS",clans):
+                active = sheets.training_plan(db,SimpleNamespace(),GUILD,members,False)
+                archive = sheets.training_plan(db,SimpleNamespace(),GUILD,members,False,
+                                               sheets.TRAINING_ARCHIVE_TITLE,archived=True)
+            self.assertEqual([row[0] for row in active["after"][1:]],
+                             ["Acklay Member","[FD] Leader","[MR] Second","[RM] Rex","[MV] Baker","[MV] Zulu",
+                              "[FD] Able","Rook Member","Pending Clan Member","New Clan Member",
+                              "Shyyyo Pilot","[MV] Alpha","[FD] Aaron"])
+            self.assertEqual([row[:2] for row in archive["after"][1:]],
+                             [["[MA] Gone","Not in Discord"], ["[MA] Zulu","Reserve"]])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM training_records").fetchone()[0],15)

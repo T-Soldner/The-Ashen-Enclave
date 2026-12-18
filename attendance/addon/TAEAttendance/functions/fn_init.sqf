@@ -1,6 +1,13 @@
 if (!isServer || {!isMultiplayer}) exitWith {};
 if (missionNamespace getVariable ["TAEAttendance_initialized",false]) exitWith {};
 TAEAttendance_initialized = true;
+// Match only the unit's VR mission, including Steam's encoded filename.
+if (toLower worldName == "vr" && {toLower missionName in [
+    "ashen enclave training simulation",
+    "ashen%20enclave%20training%20simulation"
+]}) exitWith {
+    diag_log "[TAEAttendance] Skipping Ashen Enclave Training Simulation.VR";
+};
 TAEAttendance_sequence = 0;
 TAEAttendance_fnc_identity = {
     params ["_uid", "_name"];

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from urllib.parse import quote
 
+from attendance import finalized_credit_total
 from sheets_read_test import BASE, SPREADSHEET_ID, TRACKER_ID, READ_SCOPE, get_json, read_tracker
 
 HISTORY_TITLE = "Attendance last four"
@@ -103,20 +104,20 @@ class Google:
         if response.status_code != 200:
             raise ValueError("Sheet export failed; check permissions and inspect the sheet before retrying.")
 
-    def new_member_row(self):
+    def new_member_row(self, minimum_row=2):
         snapshot = self.snapshot()
         cell_range = "'" + snapshot["tab"].replace("'", "''") + "'!A1:ZZ1000"
         rows = get_json(self.session, BASE+SPREADSHEET_ID+"/values/"+quote(cell_range,safe=""),
                         {"valueRenderOption":"FORMULA"}).get("values", [])
-        row = max((i for i, values in enumerate(rows,1) if any(value != "" for value in values)), default=1) + 1
+        row = max(minimum_row, max((i for i, values in enumerate(rows,1) if any(value != "" for value in values)), default=1) + 1)
         if row > 1000:
             raise ValueError("Tracker is full for safe onboarding; staff review required.")
         return row
 
-    def add_member(self, row, label):
+    def add_member(self, row, label, minimum_row=2):
         if not self.writable:
             raise ValueError("Sheet writes disabled.")
-        if row != self.new_member_row():
+        if row != self.new_member_row(minimum_row):
             raise ValueError("Tracker changed during onboarding. No write repeated; inspect receipt.")
         snapshot = self.snapshot()
         def row_range(index):
@@ -192,8 +193,7 @@ def bind(db, google, discord_id, row, expected_name, guild_id):
     if not member or not source or row < 2 or source["name"] != expected_name or row in snapshot["formula_rows"]:
         raise ValueError("Binding refused. Use an active linked member, exact sheet name and a non-formula data row.")
     current = number(source["ops"])
-    finalized = db.execute("SELECT count(*) FROM operation_credits WHERE guild_id=? AND steam_id=? AND status='attended'",
-                           (str(guild_id), member[0])).fetchone()[0]
+    finalized = finalized_credit_total(db, guild_id, steam_id=member[0])
     if current not in (member[1], member[1] + finalized):
         raise ValueError("Sheet total does not match the member's baseline or finalized total. Reconcile before binding.")
     with db:
@@ -213,7 +213,7 @@ def prepare(db, google, guild_id):
         source = source_rows.get(row)
         if not source or source["name"] != label or row in snapshot["formula_rows"]:
             raise ValueError(f"Row {row} moved, was renamed or now contains a formula. No export was performed.")
-        count = db.execute("SELECT count(*) FROM operation_credits WHERE guild_id=? AND steam_id=? AND status='attended'", (str(guild_id), steam)).fetchone()[0]
+        count = finalized_credit_total(db, guild_id, steam_id=steam)
         desired = baseline + count
         current = number(source["ops"])
         if current not in (last, desired):
@@ -227,7 +227,8 @@ def prepare(db, google, guild_id):
             WHERE guild_id=? AND steam_id=? AND operation LIKE '%:main' AND NOT EXISTS (
                 SELECT 1 FROM attendance_holidays WHERE day=substr(operation,1,10))
             ORDER BY operation DESC LIMIT 4""", (str(guild_id), steam)).fetchall()
-        statuses = [f"{op}: {status}" for op, status in recent]
+        labels = {"missed": "missed ops", "excused": "LOA"}
+        statuses = [f"{op}: {labels.get(status, status)}" for op, status in recent]
         values = [label] + statuses + [""] * (4 - len(statuses)) + [f"{sum(status in ('attended','excused') for _,status in recent)}/{len(recent)}"]
         if history is not None:
             previous = history[row-1] if row <= len(history) else []
@@ -298,7 +299,7 @@ def refresh_names(db, google, names):
 
 def export(db, google, guild_id, enabled=False):
     if not enabled:
-        raise ValueError("Sheet writes disabled; use sheet-preview first.")
+        raise ValueError("Sheet writes disabled; use sheets sync without confirmation to preview.")
     plan = prepare(db, google, guild_id)
     if not plan["history_ready"]:
         raise ValueError("Initialize the separate history tab before exporting.")

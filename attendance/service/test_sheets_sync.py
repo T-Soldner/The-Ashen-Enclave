@@ -169,7 +169,7 @@ class SheetSyncTests(unittest.TestCase):
         self.credit(status="attended", operation="2026-11-07:fun")
         data = prepare(self.db, self.google, GUILD)
         values = next(row["values"][0] for row in data["changes"] if "Attendance last four" in row["range"])
-        self.assertIn('main: excused', values[1])
+        self.assertIn('main: LOA', values[1])
         self.assertNotIn('fun:', str(values))
         self.assertEqual(values[-1], "1/1")
         self.assertIn("39 -> 40", data["description"][0])

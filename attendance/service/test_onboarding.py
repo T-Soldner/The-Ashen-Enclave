@@ -16,10 +16,10 @@ class Google:
     def snapshot(self):
         return {"entries": self.entries}
 
-    def new_member_row(self):
-        return 2
+    def new_member_row(self, minimum_row=2):
+        return max(minimum_row, max((entry["row"] for entry in self.entries), default=1) + 1)
 
-    def add_member(self, row, label):
+    def add_member(self, row, label, minimum_row=2):
         self.writes += 1
         self.entries.append({"row":row,"name":label,"ops":"0"})
         if self.fail:
@@ -56,6 +56,16 @@ class OnboardingTests(unittest.TestCase):
             self.enroll()
         self.assertEqual(self.google.writes,0)
         self.assertEqual(self.db.execute("SELECT count(*) FROM members").fetchone()[0],0)
+
+    def test_skips_blank_bound_and_pending_rows(self):
+        with self.db:
+            steam = "76561198000000002"
+            self.db.execute("INSERT INTO members(steam_id,display_name) VALUES (?,?)", (steam,"Archived"))
+            self.db.execute("INSERT INTO sheet_bindings VALUES (?,2,'Archived',0)", (steam,))
+            self.db.execute("INSERT INTO application_onboarding VALUES ('other','2','3',?,'sending')",
+                            ('{"row": 3}',))
+        self.enroll()
+        self.assertEqual(self.google.entries[0]["row"], 4)
 
     def test_lost_response_never_repeats_write(self):
         self.google.fail = True

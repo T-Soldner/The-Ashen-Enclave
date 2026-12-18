@@ -65,6 +65,16 @@ class Store:
             loa.initialize(db)
             absence.initialize(db)
             finalization.initialize(db)
+            with db:
+                db.execute("""
+                    UPDATE operation_credits AS credit SET status=CASE WHEN EXISTS (
+                        SELECT 1 FROM loa_messages AS loa
+                        WHERE loa.guild_id=credit.guild_id AND loa.member_id=credit.discord_id
+                          AND loa.status='accepted'
+                          AND substr(credit.operation,1,10) BETWEEN loa.start_date AND loa.end_date
+                    ) THEN 'excused' ELSE 'missed' END
+                    WHERE status='review'
+                """)
             applications.initialize(db)
             application_roles.initialize(db)
             onboarding.initialize(db)

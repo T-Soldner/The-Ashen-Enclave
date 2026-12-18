@@ -29,7 +29,7 @@ sheet rows by fuzzy names or Discord nicknames. For each active linked member:
 
 1. Inspect the existing operations tracker and note its exact row/name.
 2. Run `/tae-admin sheet-bind member:... row:... exact_sheet_name:...`.
-3. Run `/tae-admin sheet-preview` and verify the baseline and target total.
+3. Run `/tae-maintenance sheets sync` without confirmation and verify the baseline and target total.
 
 Binding is a LOCAL database change only; it checks the exact row label and that the
 sheet total agrees with baseline or finalized total. Duplicate row/member mappings
@@ -54,7 +54,7 @@ existing tab of that title has unexpected contents, stop and review it; the bot
 does not overwrite or delete it. The new tab reserves sheet ID 1483591827; an ID
 collision fails without changing the tracker.
 
-Run sheet-preview again, then `/tae-admin sheet-sync confirm:True` for the
+Preview with `/tae-maintenance sheets sync` again, then set `confirm:True` for the
 first verified export. The bot writes ONLY mapped column-B totals in the tracker
 and mapped A:F rows in the separate history tab. It never writes the tracker's
 extra columns, names, flags or formulas. History contains display names/statuses,
@@ -155,7 +155,7 @@ Accept saves approval. A completed decision removes the post's buttons; duplicat
 or competing clicks cannot overwrite the first decision. If the message edit
 fails, the database decision still stands and stale buttons cannot save another.
 
-For older PENDING posts without buttons, run `/tae-admin application-pending
+For older PENDING posts without buttons, run `/tae-maintenance setup-recovery application-pending
 attach_buttons:True`. The bot requires Read Message History in the staff channel
 to fetch/edit old posts; it only modifies its own saved review-message IDs. Up to
 ten pending posts are handled per call. New submissions get buttons automatically.
@@ -189,7 +189,7 @@ Protected ranks remain protected from role/nickname updates, not attendance.
 
 The hidden `Attendance clan groups` helper is bot-owned. After copying the bundle
 and restarting with existing Sheet-write/roster-scan flags, run
-`/tae-admin sheet-sync confirm:True` to populate it from Discord roles for linked,
+`/tae-maintenance sheets sync confirm:True` to populate it from Discord roles for linked,
 mapped active members. It also refreshes after successful auto-onboarding and
 future enabled operation exports. Membership changes appear on the next refresh,
 not immediately. No new startup flag or package is required for this view.

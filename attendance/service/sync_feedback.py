@@ -25,7 +25,7 @@ def instructions(error):
     lines = [f'{stage} was not confirmed.', f'Reason: {detail}']
     if stage in ('Clan grouping', 'Unit Roster'):
         lines.append('Attendance totals/history export already verified; the later display refresh failed.')
-    lines += ['Run this read-only check first:', '`/tae-maintenance sheets preview`']
+    lines += ['Run this read-only check first (leave confirm off):', '`/tae-maintenance sheets sync`']
     if stage == 'Unit Roster':
         lines += ['Then preview the roster:', '`/tae-maintenance roster-sync`',
                   'Only after inspecting that fresh preview, run:', '`/tae-maintenance roster-sync confirm:True`']

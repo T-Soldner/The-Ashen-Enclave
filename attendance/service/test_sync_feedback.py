@@ -5,7 +5,7 @@ from sync_feedback import SyncFailure, instructions, run_step
 class SyncFeedbackTests(unittest.IsolatedAsyncioTestCase):
     def test_roster_error_has_exact_commands(self):
         text = instructions(SyncFailure('Unit Roster', ValueError('Managed cells changed')))
-        for command in ('/tae-maintenance sheets preview', '/tae-maintenance roster-sync', '/tae-maintenance roster-sync confirm:True'):
+        for command in ('/tae-maintenance sheets sync', '/tae-maintenance roster-sync', '/tae-maintenance roster-sync confirm:True'):
             self.assertIn(command, text)
         self.assertIn('already verified', text)
 

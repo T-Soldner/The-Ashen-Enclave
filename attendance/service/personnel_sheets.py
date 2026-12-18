@@ -13,6 +13,8 @@ from attendance import UTC
 ROSTER_ID = 1601819345
 TRAINING_ID = 1483591831
 TRAINING_TITLE = "Specialization Tracker"
+TRAINING_ARCHIVE_ID = 1483591832
+TRAINING_ARCHIVE_TITLE = "Archived Specializations"
 WC, RM = 1477486340080799938, 1477486340080799946
 LEGACY_SPECS = list(policy.SPECIALIZATIONS)
 TRACKER_SPECS = {key: value[:2] for key, value in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
@@ -31,9 +33,87 @@ def digest(plans):
     return hashlib.sha256(json.dumps(plans,sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def remember_preview(db,guild,actor,plans):
+def reconcile_roles(db, guild, members, actor, stamp, reserve=False, protected=()):
+    """Stage role changes in the caller's transaction for preview or confirmation."""
+    from reserve_preview import RESERVE_ROLE
+    report = {}
+    guild = str(guild)
+    ranks = {rank["role"] for rank in promotions.RANKS}
+    for member in members:
+        uid, name, roles = str(member["id"]), member["name"], set(member["roles"])
+        if member["bot"]:
+            continue
+        if RESERVE_ROLE in roles:
+            if not reserve or not db.execute("SELECT 1 FROM members WHERE discord_id=? AND active=1", (uid,)).fetchone():
+                continue
+            rank = roles & ranks
+            if len(rank) != 1 or promotions.is_protected(uid, name, roles, protected_role_ids=protected):
+                report[uid] = {"name":name,"held":"Protected or missing/conflicting rank"}
+                continue
+            saved = next(iter(rank))
+            db.execute("UPDATE members SET active=0 WHERE discord_id=?", (uid,))
+            db.execute("INSERT INTO reserve_members(discord_id,rank_role) VALUES (?,?)", (uid,saved))
+            report[uid] = {"name":name,"reserve_rank":saved}
+        elif policy.HOUSE in roles:
+            record = policy.training_record(db,guild,uid)
+            primary = {key for key,spec in policy.SPECIALIZATIONS.items() if spec[2] in roles}
+            old = set(record["primaries"]) if record else set()
+            if policy.primary_role_ids(old) == roles & policy.PRIMARY_ROLES:
+                continue
+            if db.execute("SELECT 1 FROM training_jobs WHERE guild=? AND member=? AND state!='complete'", (guild,uid)).fetchone():
+                report[uid] = {"name":name,"held":"Unfinished training job"}
+                continue
+            if "dropship" in primary and old & policy.PILOTS:
+                primary = (primary - {"dropship"}) | (old & policy.PILOTS)
+            primary |= old & {"rifleman"}
+            certified = primary | (set(record["certified"]) if record else set())
+            try:
+                policy.validate_training(certified, primary, allow_pilot=True)
+            except ValueError as error:
+                report[uid] = {"name":name,"held":str(error)}
+                continue
+            revision = record["revision"] if record else 0
+            db.execute("INSERT OR REPLACE INTO training_records VALUES (?,?,?,?,?,?,?,?)",
+                       (guild,uid,name,json.dumps(sorted(certified)),json.dumps(sorted(primary)),revision+1,str(actor),stamp))
+            db.execute("UPDATE legacy_training_imports SET role_state='reconciled' WHERE guild=? AND member=?", (guild,uid))
+            report[uid] = {"name":name,"before":sorted(old),"primaries":sorted(primary),"revision":revision}
+        else:
+            continue
+        policy.audit(db,actor,uid,"discord-role-sync",json.dumps(report[uid]))
+    return report
+
+
+def role_sync(db, google, guild, members, actor, confirm, reserve=False, protected=()):
+    import sqlite3
+    from contextlib import closing
+
+    key = (str(guild),str(actor))
+    previous = db.execute("SELECT utc FROM personnel_sheet_previews WHERE guild=? AND actor=?", key).fetchone()
+    stamp = previous[0] if confirm and previous else policy.now()
+    # Project the exact post-sync cells without holding a live write lock over Google reads.
+    with closing(sqlite3.connect(":memory:")) as copy:
+        db.backup(copy)
+        report = reconcile_roles(copy,guild,members,actor,stamp,reserve,protected)
+        plans = prepare(copy,google,guild,members)
+    snapshot = [*plans, {"discord_roles":report}]
+    if not confirm:
+        remember_preview(db,guild,actor,snapshot,stamp)
+        return plans,report
+    require_preview(db,guild,actor,snapshot)
+
+    def commit_roles():
+        db.execute("BEGIN IMMEDIATE")
+        if reconcile_roles(db,guild,members,actor,stamp,reserve,protected) != report:
+            raise ValueError("Discord reconciliation changed. Preview again.")
+
+    result = apply(db,google,plans,True,reconcile=commit_roles)
+    held = sum("held" in row for row in report.values())
+    return f"{result} Discord role corrections: {len(report)-held}; held for review: {held}."
+
+
+def remember_preview(db,guild,actor,plans,stamp=None):
     with db:
-        db.execute("INSERT OR REPLACE INTO personnel_sheet_previews VALUES (?,?,?,?)",(str(guild),str(actor),digest(plans),policy.now()))
+        db.execute("INSERT OR REPLACE INTO personnel_sheet_previews VALUES (?,?,?,?)",(str(guild),str(actor),digest(plans),stamp or policy.now()))
 
 
 def require_preview(db,guild,actor,plans):
@@ -55,14 +135,37 @@ def cell(values,row,col):
     return values[row-1][col-1] if len(values) >= row and len(values[row-1]) >= col else ""
 
 
-def group(roles):
-    matches = [key for key,clan in policy.CLANS.items() if clan["role"] in roles]
+def group(roles, clans=None):
+    clans = policy.CLANS if clans is None else clans
+    matches = [key for key,clan in clans.items() if clan["role"] in roles]
     if len(matches) > 1:
         raise ValueError("A member has multiple clan roles. Reconcile Discord roles before roster writes.")
     return matches[0] if matches else "freelancers"
 
 
+RANK_ORDER = ("RM", "WC", *(rank["prefix"] for rank in reversed(promotions.RANKS)))
+
+
+def member_order(name, identifier, roles=None, *, clan=False):
+    name = name.strip()
+    character = re.sub(r"^(?:\[[^]]+\]\s*)+", "", name).strip().casefold()
+    leadership, rank = 2, len(RANK_ORDER)
+    if roles is not None:
+        prefix = re.match(r"^\[([^]]+)\]", name)
+        prefix = prefix[1].upper() if prefix else ""
+        if prefix not in promotions.PROTECTED_PREFIXES:
+            prefix = next((item["prefix"] for item in reversed(promotions.RANKS)
+                           if item["role"] in roles), prefix)
+        if prefix in RANK_ORDER:
+            rank = RANK_ORDER.index(prefix)
+        if clan:
+            leadership = 0 if policy.LEADER in roles else 1 if policy.SECOND in roles else 2
+    return leadership, rank, character, str(identifier)
+
+
 def roster_cells(members,values):
+    from reserve_preview import RESERVE_ROLE
+
     if set(policy.CLANS) != {"acklay","rook","shyyyo"}:
         raise ValueError("A new clan needs an explicit roster-section mapping before Sheet writes; no members will be omitted.")
     headers = {(10,2):"Clan Acklay",(10,5):"Clan Rook",(34,2):"Flight Lead",(36,2):"Shyyyo Flight",(2,14):"Freelancers"}
@@ -70,6 +173,7 @@ def roster_cells(members,values):
         raise ValueError("Unit Roster layout changed. Header/section mappings need review; no cells changed.")
     if len({str(member["id"]) for member in members}) != len(members):
         raise ValueError("Duplicate Discord identities in roster snapshot.")
+    members = [member for member in members if RESERVE_ROLE not in member["roles"]]
     managed = [(r,2) for r in range(12,20)] + [(r,5) for r in range(12,20)] + [(r,14) for r in range(4,45)] + [(35,2)] + [(r,2) for r in range(38,41)]
     normalize = lambda name: re.sub(r"^\[[^]]+\]\s*","",str(name)).strip().casefold()
     old_names = {normalize(cell(values,r,c)) for r,c in managed if cell(values,r,c)}
@@ -104,7 +208,7 @@ def roster_cells(members,values):
         if key == 'freelancers':
             entries.sort(key=lambda entry:(entry['rank_order'],normalize(entry['name']),str(entry['id'])))
         else:
-            entries.sort(key=lambda entry:(policy.LEADER not in entry["roles"],policy.SECOND not in entry["roles"],entry["name"].casefold(),str(entry["id"])))
+            entries.sort(key=lambda entry:member_order(entry["name"],entry["id"],entry["roles"],clan=True))
     flight = buckets["shyyyo"]
     flight_leaders = [entry for entry in flight if policy.LEADER in entry["roles"]]
     if len(flight_leaders) > 1:
@@ -141,16 +245,39 @@ def roster_plan(google,members):
     return {"kind":"roster","before":before,"after":after,"requests":requests,"legacy_header_cell":cell(values,37,2)}
 
 
-def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE):
+def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,archived=False):
+    from reserve_preview import RESERVE_ROLE
+
     by_id = {str(member["id"]):member for member in members}
+    reservists = {uid for uid, member in by_id.items() if RESERVE_ROLE in member["roles"]}
+    # Add new entries in creation order. Pending clans are tracker-only.
+    clans = {"unnamed": {"name": "Unnamed Clan", "role": 1477486340080799944}, **policy.CLANS}
+    clan_order = ["acklay", "rook", *(key for key in clans if key not in {"acklay","rook","shyyyo"}),
+                  "shyyyo", "freelancers"]
+    sheet_id = TRAINING_ARCHIVE_ID if archived else TRAINING_ID
+    kind = "training-archive" if archived else "training"
     rows = [HEADERS]
     formats = []
-    records = db.execute("SELECT member,name,certified,primaries,trainer,updated,revision FROM training_records WHERE guild=? ORDER BY name COLLATE NOCASE",(str(guild),)).fetchall()
+    records = db.execute("SELECT member,name,certified,primaries,trainer,updated,revision FROM training_records WHERE guild=?",(str(guild),)).fetchall()
+    records = [record for record in records if (record[0] not in by_id or record[0] in reservists) == archived]
+    def sort_key(record):
+        member = by_id.get(record[0])
+        name = member["name"] if member else record[1]
+        clan = None if archived else group(member["roles"], clans)
+        bucket = 1 if record[0] in reservists else 0 if archived else clan_order.index(clan)
+        return (bucket, *member_order(name,record[0],None if archived else member["roles"],clan=clan in clans))
+    records.sort(key=sort_key)
     legacy = {member:state for member,state in db.execute("SELECT member,role_state FROM legacy_training_imports WHERE guild=?",(str(guild),))}
     for identifier,name,certs,primaries,trainer,updated,revision in records:
         certs,primaries = tracker_specs(set(json.loads(certs))),tracker_specs(set(json.loads(primaries)))
         member = by_id.get(identifier)
-        label = policy.CLANS[group(member["roles"])]["name"] if member and group(member["roles"]) in policy.CLANS else "Freelancers" if member else "Not in Discord"
+        if identifier in reservists:
+            label = "Reserve"
+        elif member:
+            clan = group(member["roles"], clans)
+            label = clans[clan]["name"] if clan in clans else "Freelancers"
+        else:
+            label = "Not in Discord"
         trainer_name = by_id[trainer]["name"] if trainer in by_id else "Former/unavailable trainer"
         if identifier in legacy and revision == 1:
             trainer_name = "Legacy import; original trainer unknown"
@@ -162,7 +289,7 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE):
     before = read(google,training_range(tab_title)) if tab_exists else []
     if tab_exists and (not before or before[0] not in (HEADERS, LEGACY_HEADERS)):
         raise ValueError("Managed specialization tracker headers differ; no legacy or unknown tab will be overwritten.")
-    requests = [] if tab_exists else [{"addSheet":{"properties":{"sheetId":TRAINING_ID,"title":TRAINING_TITLE,
+    requests = [] if tab_exists else [{"addSheet":{"properties":{"sheetId":sheet_id,"title":tab_title,
         "gridProperties":{"rowCount":1000,"columnCount":21,"frozenRowCount":1,"frozenColumnCount":1,"hideGridlines":True}}}}]
     native_rows = []
     for index,row in enumerate(rows):
@@ -185,15 +312,15 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE):
                 item["note"] = "Primary (yellow)" if index and formats[index-1][col-3] == "primary" else "Certified (green)" if index and formats[index-1][col-3] else f"Primary cost: {TRACKER_SPECS[SPECS[col-3]][1]}"
             cells.append(item)
         native_rows.append({"values":cells})
-    requests += [{"updateCells":{"range":{"sheetId":TRAINING_ID,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":21},
+    requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":21},
                    "rows":native_rows,"fields":"userEnteredValue,userEnteredFormat,note"}}]
     if not tab_exists or before[0] == LEGACY_HEADERS:
         for begin,end,width in [(0,1,240),(1,2,120),(2,3,90),(3,SPEC_END,125),(SPEC_END,len(HEADERS),230)]:
-            requests.append({"updateDimensionProperties":{"range":{"sheetId":TRAINING_ID,"dimension":"COLUMNS","startIndex":begin,"endIndex":end},"properties":{"pixelSize":width},"fields":"pixelSize"}})
-        requests.append({"updateDimensionProperties":{"range":{"sheetId":TRAINING_ID,"dimension":"ROWS","startIndex":0,"endIndex":1},"properties":{"pixelSize":52},"fields":"pixelSize"}})
+            requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"COLUMNS","startIndex":begin,"endIndex":end},"properties":{"pixelSize":width},"fields":"pixelSize"}})
+        requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":0,"endIndex":1},"properties":{"pixelSize":52},"fields":"pixelSize"}})
     if len(rows) > 1:
-        requests.append({"updateDimensionProperties":{"range":{"sheetId":TRAINING_ID,"dimension":"ROWS","startIndex":1,"endIndex":len(rows)},"properties":{"pixelSize":36},"fields":"pixelSize"}})
-    return {"kind":"training","before":before,"after":rows,"requests":requests,"tab_title":tab_title}
+        requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":1,"endIndex":len(rows)},"properties":{"pixelSize":36},"fields":"pixelSize"}})
+    return {"kind":kind,"before":before,"after":rows,"requests":requests,"tab_title":tab_title}
 
 
 def prepare(db,google,guild,members):
@@ -205,7 +332,13 @@ def prepare(db,google,guild,members):
     training = tabs.get(TRAINING_ID)
     if not training and any(tab["title"] == TRAINING_TITLE for tab in tabs.values()):
         raise ValueError("Specialization Tracker exists under an unexpected ID; it will not be adopted or overwritten.")
-    roster_request = roster_plan(google,members)
+    archive = tabs.get(TRAINING_ARCHIVE_ID)
+    if not archive and any(tab["title"] == TRAINING_ARCHIVE_TITLE for tab in tabs.values()):
+        raise ValueError("Archived Specializations exists under an unexpected ID; it will not be overwritten.")
+    plans = []
+    if set(policy.CLANS) == {"acklay", "rook", "shyyyo"}:
+        plans.append(roster_plan(google,members))
+    roster_request = plans[0] if plans else {"after":{}}
     merges = next(sheet.get("merges",[]) for sheet in metadata["sheets"] if sheet["properties"]["sheetId"] == ROSTER_ID)
     roster_request["legacy_header_merged"] = any(merge.get("startRowIndex",0) == 35 and merge.get("endRowIndex",0) >= 37 and
         merge.get("startColumnIndex",0) == 1 and merge.get("endColumnIndex",0) >= 2 for merge in merges)
@@ -215,7 +348,9 @@ def prepare(db,google,guild,members):
             if merge.get("startRowIndex",0) <= row < merge["endRowIndex"] and merge.get("startColumnIndex",0) <= col < merge["endColumnIndex"]:
                 if (row,col) != (merge.get("startRowIndex",0),merge.get("startColumnIndex",0)):
                     raise ValueError(f"Roster target {coordinate} is inside a merged heading/non-anchor cell. Review layout; no write performed.")
-    return [roster_request,training_plan(db,google,guild,members,bool(training),training["title"] if training else TRAINING_TITLE)]
+    return [*plans,
+            training_plan(db,google,guild,members,bool(training),training["title"] if training else TRAINING_TITLE),
+            training_plan(db,google,guild,members,bool(archive),archive["title"] if archive else TRAINING_ARCHIVE_TITLE,archived=True)]
 
 
 def legacy_header_recovery(plan,previous):
@@ -225,7 +360,7 @@ def legacy_header_recovery(plan,previous):
             "37,2" not in plan["before"] and plan["before"] == {key:value for key,value in old.items() if key != "37,2"})
 
 
-def apply(db,google,plans,initialize=False):
+def apply(db,google,plans,initialize=False,*,reconcile=None):
     if not google.writable:
         raise ValueError("Sheet writes disabled.")
     for plan in plans:
@@ -239,18 +374,23 @@ def apply(db,google,plans,initialize=False):
                 raise ValueError("Shyyyo header correction requires a fresh roster-sync preview and explicit confirmation.")
             if old[0] != "complete" and plan["before"] != previous["after"] and not recovery:
                 raise ValueError("Earlier Sheet result is uncertain; inspect its receipt before retrying.")
-            if old[0] == "complete" and plan["before"] != previous["after"] and not recovery:
+            reviewed = reconcile is not None and initialize and plan["kind"] in {"roster","training"}
+            if old[0] == "complete" and plan["before"] != previous["after"] and not recovery and not reviewed:
                 raise ValueError("Managed Sheet cells were manually changed; reconcile before overwriting.")
     # Both plans are validated before either one is written.
     requests = [request for plan in plans for request in plan["requests"]]
     # Google rejects an empty batchUpdate; the freshly read cells already verify this no-op.
     if not requests and all(plan['before'] == plan['after'] for plan in plans):
         with db:
+            if reconcile:
+                reconcile()
             for plan in plans:
                 db.execute("INSERT OR REPLACE INTO personnel_sheet_state VALUES (?,'complete',?)",
                     (plan['kind'], json.dumps(plan)))
         return 'Unit Roster already current; no Google write needed.'
     with db:
+        if reconcile:
+            reconcile()
         for plan in plans:
             db.execute("INSERT OR REPLACE INTO personnel_sheet_state VALUES (?,'sending',?)",(plan["kind"],json.dumps(plan)))
     try:
@@ -275,4 +415,6 @@ def apply(db,google,plans,initialize=False):
     with db:
         for plan in plans:
             db.execute("UPDATE personnel_sheet_state SET state='complete' WHERE kind=?",(plan["kind"],))
-    return "Unit Roster and specialization tracker verified. Attendance backend, legacy Specializations and radio frequencies untouched."
+    if not any(plan["kind"] == "roster" for plan in plans):
+        return "Specialization tracker and archive verified. Unit Roster left untouched pending clan layout mapping."
+    return "Personnel Sheet sync verified. Attendance backend, legacy Specializations and radio frequencies untouched."

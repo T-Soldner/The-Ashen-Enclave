@@ -4,7 +4,7 @@ import datetime as dt
 import hashlib
 import json
 
-from attendance import UTC, holiday_dates, report, windows
+from attendance import UTC, double_credit_operations, finalized_credit_total, holiday_dates, report, windows
 from absence import coverage_issue
 import promotions
 import absence
@@ -15,6 +15,9 @@ def initialize(db):
     db.executescript("""
         CREATE TABLE IF NOT EXISTS attendance_holidays (
             day TEXT PRIMARY KEY, marked_by TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS double_credit_operations (
+            operation TEXT PRIMARY KEY, marked_by TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS finalized_operations (
             guild_id TEXT NOT NULL, operation TEXT NOT NULL, finalized_utc TEXT NOT NULL,
@@ -57,6 +60,20 @@ def set_holiday(db, day, actor_id, enabled=True):
             return db.execute("DELETE FROM attendance_holidays WHERE day=?", (day.isoformat(),)).rowcount == 1
 
 
+def set_double_credit(db, day, session, actor_id, enabled=True):
+    if session not in ("main", "fun") or day.weekday() != 5:
+        raise ValueError("Choose a Saturday and main or fun.")
+    operation = f"{day}:{session}"
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM finalized_operations WHERE operation=?", (operation,)).fetchone():
+            raise ValueError("That operation is already finalized. No credits or records were changed.")
+        if enabled:
+            return db.execute("INSERT OR IGNORE INTO double_credit_operations VALUES (?, ?)",
+                              (operation, str(actor_id))).rowcount == 1
+        return db.execute("DELETE FROM double_credit_operations WHERE operation=?", (operation,)).rowcount == 1
+
+
 def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
     now = now or dt.datetime.now(UTC)
     if session not in ("main", "fun") or day.weekday() != 5:
@@ -83,9 +100,6 @@ def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
                                  f"day:{day.isoformat()} to inspect them.")
         issue = coverage_issue(db, begin, end)
         warnings = operation["warnings"]
-        if (warnings or issue) and not reviewed_evidence:
-            detail = issue or warnings[0]
-            raise ReviewRequired(f"Incomplete evidence/coverage: {detail} Credits remain in preview; staff must review before explicit finalization.")
         snapshot = []
         for member in data["members"]:
             if member["steam_id"] not in operation["seconds"]:
@@ -93,20 +107,20 @@ def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
             op = next(item for item in member["operation_history"] if item["operation"] == identifier)
             status = op["status"]
             if status == "review-no-credit":
-                status = "missed" if not issue and not warnings else "review"
+                status = "missed"
             snapshot.append((str(guild_id), identifier, member["steam_id"], member["discord_id"],
                              member["name"], status, op["confirmed_seconds"]))
         digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
-        note = "Staff reviewed incomplete evidence; uncertain absences remain review." if warnings or issue else ""
+        note = "Incomplete coverage: " + (issue or warnings[0]) if warnings or issue else ""
         db.execute("INSERT INTO finalized_operations VALUES (?,?,?,?,?)", (str(guild_id), identifier, now.isoformat(), digest, note))
         db.executemany("INSERT INTO operation_credits VALUES (?,?,?,?,?,?,?)", snapshot)
     return identifier
 
 
 def ledger_totals(db, guild_id):
-    return db.execute("""SELECT m.discord_id,m.display_name,m.baseline_ops,
-        (SELECT count(*) FROM operation_credits c WHERE c.guild_id=? AND c.steam_id=m.steam_id AND c.status='attended')
-        FROM members m WHERE m.active=1 ORDER BY m.display_name""", (str(guild_id),)).fetchall()
+    members = db.execute("SELECT discord_id,display_name,baseline_ops,steam_id FROM members WHERE active=1 ORDER BY display_name")
+    return [(discord, name, baseline, finalized_credit_total(db, guild_id, steam_id=steam))
+            for discord, name, baseline, steam in members]
 
 
 class Workflow:
@@ -140,38 +154,63 @@ class Workflow:
         return await asyncio.to_thread(self.store.run, callback)
 
     async def scheduled_preview(self, kind, day, now):
+        if kind not in ("planning", "recap-preview"):
+            return
         if kind == "recap-preview" and await self.db(lambda db: holiday_dates(db, day, day)):
             return
         key = f"{day}:main"
-        primary = "planning-ping" if kind == "planning" else "recap-preview"
+        post_kind = "planning" if kind == "planning" else "recap-preview"
+        post_key = f"{key}:live-forecast" if kind == "planning" else key
         if await self.db(lambda db: db.execute(
                 "SELECT 1 FROM workflow_posts WHERE guild_id=? AND kind=? AND post_key=?",
-                (self.guild_id, primary, f"{key}:0")).fetchone()):
+                (self.guild_id, post_kind, f"{post_key}:0")).fetchone()):
             return
         if kind == "planning":
-            lines = [f"Expected promotions - {day} Main operation (Eastern)",
-                     "Conditional on qualifying attendance and final staff checks. No Discord ranks changed."]
-            thresholds = {rank["ops"] for rank in promotions.RANKS[1:]}
-            skipped = 0
-            candidates = []
-            for who, _, baseline, earned in await self.db(lambda db: ledger_totals(db, self.guild_id)):
-                if baseline + earned + 1 not in thresholds:
-                    continue
+            def live_candidates(db):
+                main_window = next((window for window in windows(day) if window[0] == key), None)
+                if main_window is None:
+                    return []
+                _, begin, end = main_window
+                cutoff = min(now, end)
+                if not begin <= now < end or db.execute(
+                        "SELECT 1 FROM finalized_operations WHERE guild_id=? AND operation=?",
+                        (self.guild_id, key)).fetchone():
+                    return []
+                heartbeat = db.execute(
+                    "SELECT uids FROM events WHERE kind='PRESENCE' AND utc>=? AND utc<=? "
+                    "ORDER BY utc DESC LIMIT 1",
+                    (max(begin, cutoff - dt.timedelta(minutes=3)).isoformat(), cutoff.isoformat())).fetchone()
+                if not heartbeat:
+                    return []
+                present = set(json.loads(heartbeat[0]))
+                snapshot = report(db, day, day, now)
+                op = next((op for op in snapshot["operations"] if op["operation"] == key), None)
+                if not op:
+                    return []
+                ids = {m["discord_id"] for m in snapshot["members"]
+                       if m["steam_id"] in present and op["seconds"].get(m["steam_id"], 0) > 300}
+                credit = op["credit_multiplier"]
+                thresholds = {rank["ops"] for rank in promotions.RANKS[1:]}
+                return [(who, earned + credit) for who, _, baseline, earned in ledger_totals(db, self.guild_id)
+                        if who in ids and any(baseline + earned < t <= baseline + earned + credit for t in thresholds)]
+
+            lines = []
+            for who, credited_ops in await self.db(live_candidates):
                 try:
                     current = await self.transport.member(who)
                 except Exception:
-                    skipped += 1
                     continue
                 if current["protected"]:
                     continue
                 plan = await self.db(lambda db: promotions.plan(
                     db, who, current["nickname"], current["roles"], current["role_names"],
-                    self.protected_roles, now=now, credited_ops=earned + 1))
+                    self.protected_roles, now=now, credited_ops=credited_ops))
                 if plan["state"] == "proposed":
-                    candidates.append(f"- {current['nickname']} -> {plan['target']} ({plan['total_ops']} ops)")
-            lines.extend(candidates or ["No automatic promotions forecast."])
-            if skipped:
-                lines.append(f"Could not verify Discord roles for {skipped} possible candidate(s).")
+                    lines.append(f"- {current['nickname']} -> {plan['target']} ({plan['total_ops']} ops)")
+            if not lines:
+                return
+            lines = [f"Expected promotions - {day} Main operation (Eastern)",
+                     "Based on qualifying attendance and recent in-op presence. No Discord ranks changed."] + lines
         else:
             lines = (await self.db(lambda db: absence.recap_preview(
                 db, day, now=now, scheduled=True))).splitlines()
@@ -181,7 +220,7 @@ class Workflow:
                 pages.append("Preview (continued)\n")
             pages[-1] += line + "\n"
         for index, text in enumerate(pages):
-            await self.send_once(primary if index == 0 else kind, f"{key}:{index}", text)
+            await self.send_once(post_kind, f"{post_key}:{index}", text)
 
     async def send_once(self, kind, key, text, mention_id=None):
         def reserve(db):
@@ -210,8 +249,7 @@ class Workflow:
         current = await self.transport.member(discord_id)
         if current["protected"]:
             return "protected"
-        total = await self.db(lambda db: db.execute("SELECT count(*) FROM operation_credits WHERE guild_id=? AND discord_id=? AND status='attended'",
-                                                   (self.guild_id, discord_id)).fetchone()[0])
+        total = await self.db(lambda db: finalized_credit_total(db, self.guild_id, discord_id=discord_id))
         plan = await self.db(lambda db: promotions.plan(db, discord_id, current["nickname"], current["roles"],
                             current["role_names"], self.protected_roles, credited_ops=total))
         # Resume announcements for previously completed jobs, not uncertain role edits.
@@ -269,9 +307,20 @@ class Workflow:
                 except Exception:
                     pass
             lines = [f"Operation complete: {operation} (Eastern)", f"Attended ({len(rows)}):"]
+            if operation in await self.db(lambda db: double_credit_operations(db, day, day)):
+                lines.insert(1, "Double credit: qualifying attendees earned 2 credits.")
             lines += ["- " + names[who] for who, _ in rows]
             lines.append("Promotions completed:")
-            lines += ["- " + names.get(who, who) + ": " + json.loads(payload)["target"] for who, payload in applied]
+            promotion_lines = ["- " + names.get(who, who) + ": " + json.loads(payload)["target"]
+                               for who, payload in applied]
+            lines += promotion_lines
+            if promotion_lines and "planning" in getattr(self.transport, "channels", {}):
+                for (who, _), text in zip(applied, promotion_lines):
+                    try:
+                        await self.send_once("planning", f"{operation}:promotion:{who}",
+                                             f"Promotion confirmed ({operation}):\n{text}")
+                    except Exception:
+                        problems.append((who, "Planning notification could not be verified."))
             if not applied:
                 lines.append("None.")
             if problems:

@@ -32,7 +32,7 @@ SPECIALIZATIONS = {
     "csw":("CSW",9,1541884859473993789),
     "rifleman":("Rifleman",0,None),
     "dropship":("Dropship Pilot",9,1477486340030333099),
-    "starfighter":("Starfighter Pilot",9,1477486340030333098),
+    "starfighter":("Starfighter Pilot",9,None),  # Historical records only; the former role is Reserve.
 }
 PILOTS = {"dropship", "starfighter"}
 PILOT_ROLE_KEY = "dropship"  # Existing Discord role renamed to Pilot.
@@ -100,6 +100,13 @@ def trainer_allowed(admin, roles):
 
 def pilot_allowed(admin, roles):
     return bool(admin or (LEADER in roles and CLANS["shyyyo"]["role"] in roles))
+
+
+def primary_role_ids(keys):
+    keys = set(keys)
+    if keys & PILOTS:
+        keys.add(PILOT_ROLE_KEY)
+    return {SPECIALIZATIONS[key][2] for key in keys if SPECIALIZATIONS[key][2]}
 
 
 def training_editor_keys(keys):

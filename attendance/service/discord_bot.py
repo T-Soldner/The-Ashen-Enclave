@@ -19,6 +19,7 @@ import finalization
 from discord_transport import Transport
 import applications
 import application_ui
+import ticket_ui
 import sheets_sync
 import membership
 import onboarding
@@ -38,6 +39,7 @@ def arrange_commands(app_commands, public, staff):
     links = app_commands.Group(name="links", description="Manual account-link recovery")
     sheets = app_commands.Group(name="sheets", description="Attendance tracker setup, binding and recovery")
     legacy = app_commands.Group(name="training", description="Historical training import and identity mapping")
+    setup = app_commands.Group(name="setup-recovery", description="Setup and fallback tools for application review")
 
     def move(source, target, name, new_name=None):
         command = source.get_command(name)
@@ -60,16 +62,18 @@ def arrange_commands(app_commands, public, staff):
         move(training, legacy, name)
     for name in ("pending", "approve", "reject"):
         move(staff, links, name)
-    for name in ("sheet-bind", "sheet-preview", "sheet-init", "sheet-sync"):
+    for name in ("sheet-bind", "sheet-init", "sheet-sync"):
         move(staff, sheets, name, name.removeprefix("sheet-"))
+    for name in ("application-pending", "application-review"):
+        move(staff, setup, name)
     for name in ("clan-review", "clan-pending", "roster-sync", "personnel-check"):
         move(public, maintenance, name)
     for command in list(staff.commands):
-        if command.name not in {"help", "health", "member", "training"}:
+        if command.name not in {"help", "health", "member", "training", "op-credit"}:
             move(staff, maintenance, command.name)
     staff.add_command(training)
     move(public, staff, "transfer")
-    for group in (links, sheets, legacy):
+    for group in (links, sheets, legacy, setup):
         maintenance.add_command(group)
     return maintenance
 
@@ -103,15 +107,17 @@ def command_help(public, staff, administrator=False, roles=(), maintenance=None,
         for command in maintenance.commands:
             allowed = (administrator or command.name in {"clan-review", "clan-pending"} and leader
                        or command.name == "roster-sync" and trainer
-                       or command.name in {"application-review", "application-role-check"} and recruiter)
+                       or command.name in {"setup-recovery", "application-role-check"} and recruiter)
             if allowed:
                 recovery.append(command)
         if recovery:
-            lines.append("Maintenance: recovery/setup only; routine approvals use buttons.")
+            lines.append("Setup & Recovery: routine approvals use buttons.")
         for command in recovery:
             children = getattr(command, "commands", None)
             if children:
                 for child in children:
+                    if command.name == "setup-recovery" and not administrator and child.name != "application-review":
+                        continue
                     add(child, f"tae-maintenance {command.name}")
             else:
                 add(command, "tae-maintenance")
@@ -164,7 +170,7 @@ def scheduled_preview_slot(now):
     return None
 
 
-def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bot_spam_channel_id=None, allow_absence_posts=False, protected_rank_role_ids=(), enable_live_workflow=False, auto_from=None, sheets_credentials=None, enable_sheet_writes=False, applications_review_channel_id=None, enable_application_roles=False, enable_roster_scan=False, enable_auto_onboarding=False, enable_clan_training=False, enable_link_queue=False, enable_scheduled_recap=False, operation_planning_channel_id=None):
+def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bot_spam_channel_id=None, allow_absence_posts=False, protected_rank_role_ids=(), enable_live_workflow=False, auto_from=None, sheets_credentials=None, enable_sheet_writes=False, applications_review_channel_id=None, enable_application_roles=False, enable_roster_scan=False, enable_auto_onboarding=False, enable_clan_training=False, enable_link_queue=False, enable_scheduled_recap=False, operation_planning_channel_id=None, enable_reserve=False):
     guild = discord.Object(id=guild_id)
 
     class Client(discord.Client):
@@ -183,6 +189,10 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             self.link_task = None
 
         async def setup_hook(self):
+            self.add_view(ticket_open_view())
+            self.add_view(ticket_close_view())
+            if enable_roster_scan and bot_spam_channel_id:
+                self.add_dynamic_items(DepartureArchiveButton)
             self.add_view(transport.name_review_factory())
             self.add_view(self.personnel_review_factory())
             if enable_link_queue:
@@ -212,6 +222,27 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     self.preview_task = asyncio.create_task(self.automatic_previews())
             if enable_link_queue:
                 self.link_task = asyncio.create_task(link_poll())
+
+        async def on_raw_member_remove(self, payload):
+            if not enable_roster_scan or not bot_spam_channel_id or payload.guild_id != guild_id:
+                return
+            name = await asyncio.to_thread(
+                store.run, lambda db: membership.active_departure_name(db, payload.user.id))
+            channel = transport.channels.get("recap-preview")
+            if channel is None:
+                return
+            if name is None:
+                escaped = discord.utils.escape_markdown(str(payload.user))
+                await channel.send(
+                    f"**Member left Discord:** {escaped}.",
+                    allowed_mentions=discord.AllowedMentions.none())
+                return
+            view = discord.ui.View(timeout=None)
+            view.add_item(DepartureArchiveButton(payload.user.id))
+            escaped = discord.utils.escape_markdown(name)
+            await channel.send(
+                f"**Member left Discord:** {escaped}. Admins can archive their attendance record and mapped Sheet entry below.",
+                view=view, allowed_mentions=discord.AllowedMentions.none())
 
         async def on_ready(self):
             print("Attendance bot connected. " + ("LIVE workflow enabled. " if enable_live_workflow else "Automatic promotions disabled. ")
@@ -279,6 +310,8 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                                 if key not in reported:
                                     print(f"Automatic finalization held for {key}; use workflow-status/preview and resolve evidence, LOAs or permissions.", flush=True)
                                     reported.add(key)
+                    if enable_reserve:
+                        await automatic_reserve(now, reported)
                 except Exception:
                     print("Automatic operation check failed; no blind retry of reserved external actions.", flush=True)
                 await asyncio.sleep(300)
@@ -347,7 +380,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
         if not sheets_credentials:
             raise ValueError("Google integration is disabled; supply --sheets-credentials on startup.")
         if writable and not enable_sheet_writes:
-            raise ValueError("Sheet writes disabled. Use sheet-preview; do not change Viewer access yet.")
+            raise ValueError("Sheet writes disabled. Use sheets sync without confirmation; do not change Viewer access yet.")
         with sheet_lock, sheets_sync.Google(sheets_credentials, writable=writable) as google:
             return store.run(lambda db: callback(db, google))
 
@@ -371,7 +404,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             return result
         workflow.sheet_export = export_after_operation
 
-    async def refresh_unit_roster():
+    async def refresh_unit_roster(*, specializations=False):
         server = client.get_guild(guild_id)
         if server is None:
             raise ValueError('Discord server unavailable; no roster cells overwritten.')
@@ -383,7 +416,11 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
 
         def refresh_roster(db, google):
             plans = personnel_sheets.prepare(db, google, guild_id, roster)
-            return personnel_sheets.apply(db, google, [plan for plan in plans if plan['kind'] == 'roster'])
+            kinds = {'training', 'training-archive'} if specializations else {'roster'}
+            roster_plans = [plan for plan in plans if plan['kind'] in kinds]
+            if not roster_plans:
+                return "Unit Roster left untouched pending clan layout mapping."
+            return personnel_sheets.apply(db, google, roster_plans)
 
         return await asyncio.to_thread(sheet_action, refresh_roster, True)
 
@@ -410,6 +447,152 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     public = AttendanceGroup(name="tae", description="Submit an account link or view your attendance preview", guild_only=True)
     # Trainers need this root without Administrator; individual handlers enforce authorization.
     staff = AttendanceGroup(name="tae-admin", description="Staff help, health, member attendance and authorized training tools", guild_only=True)
+    if enable_reserve:
+        from reserve_preview import RESERVE_ROLE, preview as reserve_preview
+        assignment_ids = {personnel_policy.FREELANCER, personnel_policy.LEADER, personnel_policy.SECOND,
+                          *(clan["role"] for clan in personnel_policy.CLANS.values())}
+
+        reserve_group = app_commands.Group(name="reserve", description="Manage your Reserve status")
+        public.add_command(reserve_group)
+
+        async def reserve_notice(member, message):
+            name = discord.utils.escape_markdown(member.display_name)
+            try:
+                await transport.channels["planning"].send(
+                    f"**Reserve:** {name} {message}", allowed_mentions=discord.AllowedMentions.none())
+            except (discord.HTTPException, KeyError):
+                return " Leadership notice failed; notify staff manually."
+            return ""
+
+        async def reserve_transfer(member, entering):
+            async with workflow.lock:
+                member = await member.guild.fetch_member(member.id)
+                roles = {role.id: role for role in member.roles}
+                rank_ids = {rank["role"] for rank in promotions.RANKS}
+                ranks = rank_ids & roles.keys()
+                record = await asyncio.to_thread(store.run, lambda db: membership.reserve_record(db, member.id))
+                if entering:
+                    if record or len(ranks) != 1 or promotions.is_protected(
+                            member.id, member.display_name, roles, protected_role_ids=protected_rank_role_ids):
+                        raise ValueError("An active member with one eligible rank role is required.")
+                    active = await asyncio.to_thread(store.run, lambda db: membership.active_departure_name(db, member.id))
+                    if active is None:
+                        raise ValueError("An active linked attendance record is required.")
+                    rank = next(iter(ranks))
+                    remove = assignment_ids | rank_ids
+                    add = {RESERVE_ROLE}
+                else:
+                    if record is None:
+                        raise ValueError("No Reserve record found.")
+                    rank = record[0]
+                    remove = assignment_ids | rank_ids | {RESERVE_ROLE}
+                    add = {personnel_policy.FREELANCER, rank}
+                original = [role for role in member.roles if not role.is_default()]
+                wanted = {role.id: role for role in original if role.id not in remove}
+                for role_id in add:
+                    role = member.guild.get_role(role_id)
+                    if role is None:
+                        raise ValueError("A required Discord role is missing.")
+                    wanted[role_id] = role
+                await member.edit(roles=list(wanted.values()), reason="TAE Reserve transfer")
+                try:
+                    now = dt.datetime.now(dt.timezone.utc)
+                    eastern_day = (now + dt.timedelta(hours=eastern_offset(now))).date()
+                    resume = None if entering else (eastern_day + dt.timedelta(days=1)).isoformat()
+                    await asyncio.to_thread(store.run, lambda db: membership.set_reserve(db, member.id, rank, resume))
+                except Exception:
+                    await member.edit(roles=original, reason="Restore roles after failed Reserve transfer")
+                    raise
+            suffix = await reserve_notice(member, "moved to Reserve." if entering else "returned as a Freelancer.")
+            try:
+                await refresh_unit_roster(specializations=True)
+            except Exception:
+                suffix += " Specialization Sheet refresh was not confirmed; check the sheet sync before retrying."
+            return ("Moved to Reserve." if entering else "Returned as a Freelancer.") + suffix
+
+        async def reserve_reply(interaction, member, entering):
+            await interaction.response.defer(ephemeral=True)
+            try:
+                result = await reserve_transfer(member, entering)
+            except ValueError as error:
+                result = str(error)
+            except discord.HTTPException:
+                result = "Discord could not confirm the role change. Staff should check the roles before retrying."
+            await interaction.followup.send(result, ephemeral=True)
+
+        async def automatic_reserve(now, reported):
+            def latest_operation(db):
+                return db.execute(
+                    "SELECT max(operation) FROM finalized_operations WHERE guild_id=? AND operation LIKE '%:main'",
+                    (str(guild_id),)).fetchone()[0]
+
+            server = client.get_guild(guild_id)
+            if server is None:
+                return
+            members = {str(member.id): member async for member in server.fetch_members(limit=None) if not member.bot}
+            for member in members.values():
+                roles = {role.id for role in member.roles}
+                if RESERVE_ROLE not in roles or not roles & assignment_ids:
+                    continue
+                try:
+                    async with workflow.lock:
+                        current = await server.fetch_member(member.id)
+                        if any(role.id == RESERVE_ROLE for role in current.roles):
+                            remove = [role for role in current.roles if role.id in assignment_ids]
+                            if remove:
+                                await current.remove_roles(*remove, reason="Reserve excludes active clan and Freelancer roles")
+                except discord.HTTPException as error:
+                    print(f"Reserve role cleanup held for {member.id}: {type(error).__name__}; check Discord permissions.", flush=True)
+
+            operation = await asyncio.to_thread(store.run, latest_operation)
+            if not operation or operation[:10] < auto_from.isoformat():
+                return
+
+            def eligible(db):
+                active = {uid for (uid,) in db.execute(
+                    "SELECT m.discord_id FROM members m WHERE m.active=1 AND m.discord_id IS NOT NULL "
+                    "AND (SELECT count(*) FROM operation_credits c WHERE c.guild_id=? AND c.steam_id=m.steam_id "
+                    "AND c.operation LIKE '%:main' AND substr(c.operation,1,10)>=m.tracking_since "
+                    "AND c.status='missed')>=4", (str(guild_id),))}
+                snapshot = [(uid, member.display_name, [role.id for role in member.roles])
+                            for uid, member in members.items() if uid in active]
+                return reserve_preview(db, guild_id, snapshot)
+
+            for uid, _, _ in await asyncio.to_thread(store.run, eligible):
+                attempt = ("reserve", operation, uid)
+                if attempt in reported:
+                    continue
+                reported.add(attempt)
+                try:
+                    result = await reserve_transfer(members[uid], True)
+                    print(f"Automatic Reserve for {uid}: {result}", flush=True)
+                except Exception as error:
+                    print(f"Automatic Reserve held for {uid}: {type(error).__name__}; check roles and attendance.", flush=True)
+
+        @reserve_group.command(name="enter", description="Move yourself into Reserve immediately")
+        async def reserve_enter(interaction: discord.Interaction):
+            await reserve_reply(interaction, interaction.user, True)
+
+        @reserve_group.command(name="return", description="Request staff approval to return as a Freelancer")
+        async def reserve_return(interaction: discord.Interaction):
+            await interaction.response.defer(ephemeral=True)
+            member = interaction.user
+            requested = await asyncio.to_thread(store.run, lambda db: membership.request_reserve_return(db, member.id))
+            if requested:
+                suffix = await reserve_notice(member, f"requested a return. Approve with `/tae-reserve-admin member:{member.id} enter:False`.")
+                result = "Return requested. You will stay in Reserve until staff approve." + suffix
+            else:
+                result = "No new request filed: you are not in Reserve or already have a pending request."
+            await interaction.followup.send(result, ephemeral=True)
+
+        @app_commands.command(name="tae-reserve-admin", description="Move a member into Reserve or approve their return")
+        @app_commands.checks.has_permissions(administrator=True)
+        async def reserve_admin(interaction: discord.Interaction, member: discord.Member, enter: bool):
+            if interaction.guild_id != guild_id:
+                return
+            await reserve_reply(interaction, member, enter)
+
+        client.tree.add_command(reserve_admin, guild=guild)
     async def onboard_application(application_id, discord_id, answers):
         member = await client.get_guild(guild_id).fetch_member(int(discord_id))
         result = await asyncio.to_thread(sheet_action, lambda db, google: onboarding.enroll(
@@ -427,9 +610,10 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     result += ' Unit Roster refresh pending. Run /tae-maintenance roster-sync to preview; do not repeat acceptance.'
         return result
 
+    ticket_open_view, ticket_close_view = ticket_ui.configure(discord, app_commands, client, guild_id)
     application_panel_class = application_ui.configure(discord, app_commands, client, store, guild_id, staff, applications_review_channel_id, enable_application_roles,
         onboard_application if enable_auto_onboarding else None)
-    personnel_ui.configure(discord,app_commands,client,store,guild_id,public,sheet_action,enable_clan_training,refresh_clans)
+    personnel_ui.configure(discord,app_commands,client,store,guild_id,public,sheet_action,enable_clan_training,refresh_clans,enable_reserve,protected_rank_role_ids)
     if enable_link_queue:
         link_review,link_poll = link_queue_ui.configure(discord,client,store,guild_id,
             applications_review_channel_id,sheet_action,refresh_clans)
@@ -661,10 +845,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
         await interaction.followup.send(discord.utils.escape_mentions(discord.utils.escape_markdown(text))[:1950],
                                         ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-    @app_commands.command(name="tae-holiday", description="Mark or unmark an Eastern date as a holiday (attendance optional)")
-    @app_commands.default_permissions(administrator=True)
-    @app_commands.checks.has_permissions(administrator=True)
-    async def holiday(interaction: discord.Interaction, day: str, enabled: bool = True):
+    async def holiday(interaction, day, enabled):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             date = parse_date(day)
@@ -687,6 +868,32 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
         except ValueError as error:
             text = str(error)
         await interaction.followup.send(text, ephemeral=True)
+
+    async def double_credit(interaction, day, session, enabled):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            date = parse_date(day)
+            await workflow.db(lambda db: finalization.set_double_credit(db, date, session, interaction.user.id, enabled))
+            text = f"{date} {session} (Eastern): qualifying attendees will earn {2 if enabled else 1} attendance credit(s)."
+        except ValueError as error:
+            text = str(error)
+        await interaction.followup.send(text, ephemeral=True)
+
+    @staff.command(name="op-credit", description="Set or clear an attendance holiday or double credit")
+    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.choices(
+        action=[app_commands.Choice(name=label,value=key) for label,key in (
+            ("Mark holiday","mark-holiday"), ("Clear holiday","clear-holiday"),
+            ("Set double credit","set-double"), ("Clear double credit","clear-double"))],
+        session=[app_commands.Choice(name="Main operation",value="main"), app_commands.Choice(name="Fun operation",value="fun")])
+    async def op_credit(interaction: discord.Interaction, day: str, action: str, session: str = None):
+        authorize(interaction.guild_id,guild_id)
+        if action in {"mark-holiday","clear-holiday"} and session is None:
+            await holiday(interaction,day,action == "mark-holiday")
+        elif action in {"set-double","clear-double"} and session in {None,"main","fun"}:
+            await double_credit(interaction,day,session or "main",action == "set-double")
+        else:
+            await interaction.response.send_message("Choose a valid action. Session applies only to double credit.",ephemeral=True)
 
     @staff.command(name="finalize", description="LIVE opt-in: finalize a completed op, process promotions and post its recap")
     @app_commands.checks.has_permissions(administrator=True)
@@ -736,9 +943,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     async def sheet_bind(interaction: discord.Interaction, member: discord.Member, row: app_commands.Range[int, 2, 1000], exact_sheet_name: str):
         await execute(interaction, sheet_action, lambda db, google: sheets_sync.bind(db, google, member.id, row, exact_sheet_name, guild_id))
 
-    @staff.command(name="sheet-preview", description="Read Google totals and show proposed finalized-ledger updates without writing")
-    @app_commands.checks.has_permissions(administrator=True)
-    async def sheet_preview(interaction: discord.Interaction):
+    async def sheet_preview(interaction):
         def display(db, google):
             plan = sheets_sync.prepare(db, google, guild_id)
             uncertain = db.execute("SELECT count(*) FROM sheet_exports WHERE state IN ('sending','uncertain')").fetchone()[0]
@@ -753,11 +958,11 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             return
         await execute(interaction, sheet_action, lambda db, google: google.create_history(), True)
 
-    @staff.command(name="sheet-sync", description="Explicit write opt-in: export finalized totals and last-four results")
+    @staff.command(name="sheet-sync", description="Preview attendance changes by default; set confirm to True to export")
     @app_commands.checks.has_permissions(administrator=True)
-    async def sheet_sync(interaction: discord.Interaction, confirm: bool):
+    async def sheet_sync(interaction: discord.Interaction, confirm: bool = False):
         if not confirm:
-            await interaction.response.send_message("No changes made.", ephemeral=True)
+            await sheet_preview(interaction)
             return
         await interaction.response.defer(ephemeral=True,thinking=True)
         try:
@@ -798,6 +1003,51 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             message = "Could not fetch the complete roster. Check Server Members Intent and bot access. No comparison or changes made."
         await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
+    class DepartureArchiveButton(discord.ui.DynamicItem[discord.ui.Button],
+                                 template=r"tae:departure:archive:(?P<member>[0-9]{17,20})"):
+        def __init__(self, member):
+            self.member = int(member)
+            super().__init__(discord.ui.Button(label="Archive member", style=discord.ButtonStyle.secondary,
+                                               custom_id=f"tae:departure:archive:{self.member}"))
+
+        @classmethod
+        async def from_custom_id(cls, interaction, item, match):
+            return cls(match["member"])
+
+        async def callback(self, interaction):
+            if (interaction.guild_id != guild_id or interaction.channel_id != bot_spam_channel_id or
+                    not interaction.permissions.administrator):
+                await interaction.response.send_message("Only server admins can archive a member.", ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            try:
+                await interaction.guild.fetch_member(self.member)
+            except discord.NotFound:
+                text = await archive_member_result(str(self.member), interaction.user.id, True)
+            except discord.HTTPException:
+                text = "Discord membership could not be verified. Nothing was archived."
+            else:
+                text = "This member is back in Discord. Nothing was archived."
+            await interaction.followup.send(discord.utils.escape_markdown(text)[:1950], ephemeral=True,
+                                            allowed_mentions=discord.AllowedMentions.none())
+
+    async def archive_member_result(target, actor, update_sheet):
+        async with workflow.lock:
+            try:
+                payload = await asyncio.to_thread(store.run, lambda db: membership.archive(db, guild_id, target, actor))
+                text = f"{payload['name']} archived locally. Future attendance, promotions, exports and absence checks disabled; history and Discord roles preserved."
+                if update_sheet:
+                    try:
+                        result = await asyncio.to_thread(sheet_action, lambda db, google: membership.export_archive(db, google, guild_id, target), True)
+                        text += " " + result
+                    except Exception:
+                        text += " Sheet archive was not confirmed. Local deactivation is complete; inspect configuration/row binding and archive receipt before retrying. ORBAT remains manual."
+                return text
+            except ValueError as error:
+                return str(error)
+            except Exception:
+                return "Archive failed; inspect local records. No Discord roles were changed."
+
     @staff.command(name="archive-member", description="Deactivate attendance and preserve history; optionally move the mapped tracker entry")
     @app_commands.checks.has_permissions(administrator=True)
     async def archive_member(interaction: discord.Interaction, confirm: bool, member: discord.Member = None, discord_id: str = None, update_sheet: bool = True):
@@ -812,20 +1062,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             await interaction.response.send_message("Use the numeric Discord user ID, not a username.",ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True,thinking=True)
-        async with workflow.lock:
-            try:
-                payload = await asyncio.to_thread(store.run,lambda db: membership.archive(db,guild_id,target,interaction.user.id))
-                text = f"{payload['name']} archived locally. Future attendance, promotions, exports and absence checks disabled; history and Discord roles preserved."
-                if update_sheet:
-                    try:
-                        result = await asyncio.to_thread(sheet_action,lambda db,google: membership.export_archive(db,google,guild_id,target),True)
-                        text += " " + result
-                    except Exception:
-                        text += " Sheet archive was not confirmed. Local deactivation is complete; inspect configuration/row binding and archive receipt before retrying. ORBAT remains manual."
-            except ValueError as error:
-                text = str(error)
-            except Exception:
-                text = "Archive failed; inspect local records. No Discord roles were changed."
+        text = await archive_member_result(target, interaction.user.id, update_sheet)
         await interaction.followup.send(discord.utils.escape_mentions(discord.utils.escape_markdown(text))[:1950],ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
 
     @client.tree.error
@@ -837,6 +1074,141 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             await interaction.followup.send(text, ephemeral=True)
         else:
             await interaction.response.send_message(text, ephemeral=True)
+
+    faction_heading = "**Faction Relations**"
+    faction_standings = (
+        "Faction standings with House Karr apply across all worlds. Civilian attitudes are listed separately by location.\n\n"
+        "### Faction Standings\n"
+        "- **Friendly:** Black Spire Cartel\n"
+        "- **Neutral:** Imperial Remnant, New Republic, Bounty Guild, Hutt Cartel, Senator Bonteri\n"
+        "- **Strained:** Mining Guild\n"
+        "- **Hostile:** Jinata Security\n"
+        "- **Defeated:** Nihil, effectively destroyed and no longer operating on Lok\n\n"
+        "### Local Conditions\n"
+        "- **Sullust:** House Karr's home. Local civilians are **friendly**.\n"
+        "- **Tatooine:** Local civilians are **tolerant**.\n"
+        "- **Onderon:** Civilian standing is unknown.\n"
+        "- **Setron:** New Republic territory. House Karr previously fought Republic forces here; current relations are neutral.\n"
+        "- **Lok:** Current authority is unconfirmed. Thrawn's forces helped recover the *Kandosii*, but that cooperation was limited to the operation.\n"
+        "- **Kholo:** Controlled by the Mining Guild. Civilian standing is unknown.\n"
+        "- **Endor's Forest Moon:** Independent Ewok communities have had no formal contact with House Karr. During *Second Echo*, "
+        "House Karr dismantled a camp run by slavers posing as Mandalorians. Their employer remains unknown."
+    )
+
+    about_us_sections = {
+        "The Ashen Enclave | House Karr": "1582583097860292619",
+        faction_heading[2:-2]: "1582583100070821909",
+        "Custom Gear": "1582583101895479409",
+        "Clans & Freelancers": "1582583105200586976",
+        "Training & Specializations": "1582583106815139921",
+    }
+
+    class AboutUsEditor(discord.ui.Modal, title="Edit About Us Post"):
+        def __init__(self, message, heading, body, separator):
+            super().__init__(timeout=300, title=f"Edit {heading}")
+            self.message = message
+            self.heading, self.separator = heading, separator
+            self.body = discord.ui.TextInput(
+                label="Post text", style=discord.TextStyle.paragraph, default=body,
+                max_length=2000-len("## ")-len(heading)-len(separator))
+            self.add_item(self.body)
+
+        async def on_submit(self, interaction):
+            if interaction.guild_id != guild_id or not interaction.permissions.administrator:
+                await interaction.response.send_message("Administrator permission required.",ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True,thinking=True)
+            text = str(self.body).strip()
+            if not text:
+                await interaction.followup.send("The post text cannot be blank.",ephemeral=True)
+                return
+            try:
+                current = await self.message.channel.fetch_message(self.message.id)
+                if current.content != self.message.content:
+                    await interaction.followup.send("The post changed while you were editing. Reopen the editor.",ephemeral=True)
+                    return
+                await current.edit(content=f"## {self.heading}{self.separator}{text}",allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                await interaction.followup.send("Could not confirm the edit. Check the post before retrying.",ephemeral=True)
+                return
+            await interaction.followup.send(f"Updated [{self.heading}]({current.jump_url}).",ephemeral=True)
+
+    @app_commands.command(name="tae-post-about-us", description="Publish the House Karr About Us posts or edit one in place")
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.choices(section=[app_commands.Choice(name=name,value=name) for name in about_us_sections])
+    async def post_about_us(interaction: discord.Interaction, channel: discord.TextChannel, confirm: bool = False,
+                            message_id: str = None, section: str = None):
+        if interaction.guild_id != guild_id or channel.guild.id != guild_id:
+            await interaction.response.send_message("Choose a channel in the configured server.",ephemeral=True)
+            return
+        if section is not None:
+            if message_id is not None or section not in about_us_sections:
+                await interaction.response.send_message("Choose a section or enter a message ID, not both.",ephemeral=True)
+                return
+            message_id = about_us_sections[section]
+        if message_id is not None:
+            if not re.fullmatch(r"[0-9]{17,20}",message_id):
+                await interaction.response.send_message("Paste the numeric message ID from the About Us post.",ephemeral=True)
+                return
+            try:
+                message = await channel.fetch_message(int(message_id))
+            except discord.HTTPException:
+                await interaction.response.send_message("Could not find or read that message in the selected channel.",ephemeral=True)
+                return
+            heading, newline, body = message.content.partition("\n")
+            if heading.startswith("## "):
+                heading = heading[3:]
+            elif heading.startswith("**") and heading.endswith("**"):
+                heading = heading[2:-2]
+            if (message.author.id != client.user.id or not newline or heading not in about_us_sections
+                    or (section is not None and heading != section)):
+                await interaction.response.send_message("Select an About Us post published by this bot.",ephemeral=True)
+                return
+            separator = "\n\n" if body.startswith("\n") else "\n"
+            await interaction.response.send_modal(AboutUsEditor(message,heading,body.lstrip("\n"),separator))
+            return
+        if not confirm:
+            await interaction.response.send_message("Set confirm to True to publish five new posts. To edit instead, choose a section or supply message_id.",ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True,thinking=True)
+        posts = (
+            "**The Ashen Enclave | House Karr**\n"
+            "We're a Mandalorian Arma 3 unit set in the Star Wars galaxy, three years after the destruction of the second Death Star.\n\n"
+            "House Karr brings together Mandalorians and their clans around the ideals of Jaster Mereel's True Mandalorians. "
+            "Our enclave is based on Sullust, once a center of Imperial walker production. "
+            "With Imperial remnants still active and the New Republic maintaining a military presence, House Karr must find its footing on Sullust.",
+            f"{faction_heading}\n\n{faction_standings}",
+            "**Custom Gear**\n"
+            "Rank up to unlock the option to request custom gear:\n"
+            "- **Mandalorian Apprentice:** Custom helmet\n"
+            "- **Mandalorian:** Custom armor\n"
+            "- **Mandalorian Veteran:** Custom backpack\n\n"
+            f"See <#1477486340625924212> for rank requirements and <#{promotions.CUSTOM_ASSETS_CHANNEL}> to submit a request.",
+            "**Clans & Freelancers**\n"
+            "Clans are small teams within House Karr. Joining one is optional: Freelancers are welcome to play with the unit.\n\n"
+            "To start a clan, bring **six players**, a Star Wars-friendly name, and a logo or crest to an Enclave Elder. "
+            "Once formed, a clan must maintain **at least four active players**. Standard clans cap at **eight members**; "
+            "Shyyyo Flight caps at **four**. Clans can request a shared armor style and color palette.",
+            "**Training & Specializations**\n"
+            "Everyone starts with **Rifleman (0 points)**. Training earns certifications. You can hold more certifications "
+            "than you have active at once. At the in-game specialization Gonk, switch among your trained specializations "
+            "as long as your active picks total **9 points or less**.\n\n"
+            "Use **`/tae training`** to check your certifications and recorded primaries. "
+            f"Reach out to <@&{personnel_policy.ADVISOR}> to arrange training.",
+        )
+        sent = 0
+        try:
+            for post in posts:
+                heading, newline, body = post.partition("\n")
+                await channel.send(f"## {heading[2:-2]}{newline}{body}",allowed_mentions=discord.AllowedMentions.none())
+                sent += 1
+        except discord.HTTPException:
+            await interaction.followup.send(
+                f"Confirmed {sent} of {len(posts)} posts in {channel.mention}. Check the channel before retrying to avoid duplicates.",
+                ephemeral=True)
+            return
+        await interaction.followup.send(f"Posted all {len(posts)} About Us messages in {channel.mention}.",ephemeral=True)
 
     maintenance = arrange_commands(app_commands, public, staff)
 
@@ -891,7 +1263,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     client.tree.add_command(public, guild=guild)
     client.tree.add_command(staff, guild=guild)
     client.tree.add_command(maintenance, guild=guild)
-    client.tree.add_command(holiday, guild=guild)
+    client.tree.add_command(post_about_us, guild=guild)
     return client
 
 
@@ -906,7 +1278,8 @@ def main():
     parser.add_argument("--enable-live-workflow", action="store_true", help="Explicitly enable real role/nickname changes, announcements and recaps")
     parser.add_argument("--auto-from", type=dt.date.fromisoformat, help="Opt-in automatic finalization from this Eastern date; requires live workflow")
     parser.add_argument("--enable-scheduled-recap", action="store_true", help="Post a Saturday 5 PM Eastern Main operation preview to bot-spam; requires --auto-from")
-    parser.add_argument("--operation-planning-channel-id", type=int, help="Post and ping @everyone for the Saturday 4 PM Eastern promotion forecast in this channel; requires --auto-from")
+    parser.add_argument("--operation-planning-channel-id", type=int, help="Post confirmed promotion and Reserve notices in this channel; requires --auto-from")
+    parser.add_argument("--enable-reserve", action="store_true", help="Enable player and staff Reserve commands")
     parser.add_argument("--sheets-credentials", type=Path, help="Path to private Google service-account key; read-only unless separately enabled")
     parser.add_argument("--enable-sheet-writes", action="store_true", help="Explicitly enable finalized exports to Google; requires Editor sharing")
     parser.add_argument("--applications-review-channel-id", type=int, help="Enable the Apply panel workflow; destination must be staff-only")
@@ -937,6 +1310,8 @@ def main():
         parser.error("Live workflow requires the configured TAE guild, LOA channel and bot-spam channel")
     if args.auto_from and not args.enable_live_workflow:
         parser.error("--auto-from requires --enable-live-workflow")
+    if args.enable_reserve and not (args.enable_live_workflow and args.enable_roster_scan and args.operation_planning_channel_id):
+        parser.error("Reserve commands require live workflow, roster scan and an operation-planning channel.")
     if (args.enable_scheduled_recap or args.operation_planning_channel_id is not None) and not args.auto_from:
         parser.error("Scheduled operation previews require --auto-from")
     if args.operation_planning_channel_id is not None and (
@@ -965,7 +1340,7 @@ def main():
                               args.bot_spam_channel_id, args.allow_absence_posts, args.protected_rank_role_id,
                               args.enable_live_workflow, args.auto_from, args.sheets_credentials,
                               args.enable_sheet_writes, args.applications_review_channel_id,args.enable_application_roles,args.enable_roster_scan,args.enable_auto_onboarding,args.enable_clan_training,args.enable_link_queue,
-                              args.enable_scheduled_recap, args.operation_planning_channel_id)
+                              args.enable_scheduled_recap, args.operation_planning_channel_id, args.enable_reserve)
     except ValueError as error:
         detail = str(error).replace(os.environ.get("TAE_DISCORD_TOKEN") or "\x00", "[REDACTED]")
         parser.exit(1, "Discord command construction failed: " + detail[:500] + "\nNo Discord connection made; do not reset the database or credentials.\n")

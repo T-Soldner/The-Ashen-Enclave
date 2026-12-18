@@ -61,7 +61,7 @@ class ApplicationTests(unittest.TestCase):
             self.assertEqual(cleaned["hours"], hours)
 
     def test_invalid_fractional_hours_rejected(self):
-        for hours in ("100000.001", "-0.1", "NaN", "1e3", "100..123"):
+        for hours in ("100000.001", "-0.1", "NaN", "1e3", "100..123", "1,500", "1500,5"):
             with self.assertRaises(ValueError):
                 applications.validate_answers(applications.CATEGORIES[0], {**self.answers, "hours": hours})
 

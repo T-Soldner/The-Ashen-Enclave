@@ -2,9 +2,14 @@
 import asyncio
 import datetime as dt
 import json
+import logging
 
 import applications
+import promotions
 from attendance import UTC
+
+log = logging.getLogger(__name__)
+COMBAT_ADVISORS_ROLE = 1477486340030333094
 
 
 def initialize(db):
@@ -30,9 +35,10 @@ def plan(category,answers):
 
 
 class Admissions:
-    def __init__(self,store,transport,enabled=False,onboard=None):
+    def __init__(self,store,transport,enabled=False,onboard=None,welcome=None):
         self.store,self.transport,self.enabled = store,transport,enabled
         self.onboard = onboard
+        self.welcome = welcome
         self.lock = asyncio.Lock()
 
     async def db(self,callback):
@@ -78,9 +84,14 @@ class Admissions:
             if self.onboard and record[1] == applications.CATEGORIES[0]:
                 onboarding_result = await self.onboard(application_id,record[0],json.loads(record[2]))
             result = await self.db(lambda db: applications.review(db,actor,application_id,True))
-            if onboarding_result:
-                return "Accepted: required roles verified and Unassigned removed. " + onboarding_result
-            return "Accepted: required roles verified and Unassigned removed. " + result
+            text = "Accepted: required roles verified and Unassigned removed. " + (onboarding_result or result)
+            if self.welcome and record[1] == applications.CATEGORIES[0]:
+                try:
+                    await self.welcome(record[0])
+                except Exception:
+                    log.exception("Could not confirm welcome for application %s", application_id)
+                    text += " Welcome announcement could not be confirmed; check the bot log."
+            return text
 
     @staticmethod
     def set_state(db,application_id,state):
@@ -104,6 +115,16 @@ class DiscordRoles:
         if member.bot:
             raise ValueError("Bot accounts cannot apply.")
         return {role.id for role in member.roles}
+
+    async def welcome(self,discord_id):
+        channel = await self.client.fetch_channel(promotions.ANNOUNCEMENTS_CHANNEL)
+        if not isinstance(channel,self.discord.TextChannel) or channel.guild.id != self.guild_id:
+            raise ValueError("Welcome destination must be a text channel in this server.")
+        member_id = int(discord_id)
+        await channel.send(f"Welcome to The Ashen Enclave, <@{member_id}>! Glad to have you with us.\n"
+            f"If you'd like training in any specialization, reach out to <@&{COMBAT_ADVISORS_ROLE}>.",
+            allowed_mentions=self.discord.AllowedMentions(users=[self.discord.Object(id=member_id)],
+                roles=False,everyone=False,replied_user=False))
 
     async def preflight(self,desired,discord_id=None):
         guild = self.guild()

@@ -34,7 +34,7 @@ def check_error(stage,error):
     return f"Read-only check failed while {stage}.\n{detail[:600]}\nNo roles, applications, posts or Sheet cells changed."
 
 
-def configure(discord,app_commands,client,store,guild_id,public,sheet_action,enabled=False,refresh_clans=None):
+def configure(discord,app_commands,client,store,guild_id,public,sheet_action,enabled=False,refresh_clans=None,enable_reserve=False,protected=()):
     async def db(callback):
         return await asyncio.to_thread(store.run,callback)
 
@@ -361,12 +361,12 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         await db(delivered)
 
     class TrainingEditor(discord.ui.View):
-        def __init__(self,actor,member,record):
+        def __init__(self,actor,member,record,first_record_notice=""):
             super().__init__(timeout=900)
             self.actor,self.member,self.revision = actor,member,record["revision"]
             self.original_certified,self.original_primaries = set(record["certified"]),set(record["primaries"])
-            self.certified = policy.training_editor_keys(self.original_certified)
-            self.primaries = policy.training_editor_keys(self.original_primaries)
+            self.certified = policy.training_editor_keys(self.original_certified) if self.revision else set()
+            self.primaries = policy.training_editor_keys(self.original_primaries) if self.revision else set()
             for field,title in [("certified","Certified specializations (unlimited)"),("primaries","Primary specializations (maximum 9 points)")]:
                 select = discord.ui.Select(placeholder=title,min_values=0,max_values=len(TRAINING_CHOICES),
                     options=[discord.SelectOption(label=f"{name} ({cost} pts)",value=key,default=key in getattr(self,field))
@@ -379,7 +379,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     for option in select.options:
                         option.default = option.value in getattr(self,field)
                     points = sum(TRAINING_CHOICES[key][1] for key in self.primaries)
-                    await interaction.response.edit_message(content=f"Editing <@{self.member}>. Primary points: {points}/9. Every primary must be certified. Changes are not applied until Save. Pilot changes require an administrator or Shyyyo Clan Leader.",view=self)
+                    await interaction.response.edit_message(content=f"Editing <@{self.member}>. Primary points: {points}/9. Every primary must be certified. Changes are not applied until Save. Pilot changes require an administrator or Shyyyo Clan Leader." + first_record_notice,view=self)
                 select.callback = choose
                 self.add_item(select)
 
@@ -418,16 +418,18 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                 raise ValueError("Choose a human House Karr member.")
             record = await db(lambda connection: policy.training_record(connection,guild_id,member.id))
             first = record is None
+            first_record_notice = ""
             if first:
                 primary = [key for key,value in policy.SPECIALIZATIONS.items() if value[2] in current["roles"]]
                 record = {"revision":0,"certified":primary,"primaries":primary}
+                detected = ", ".join(TRAINING_CHOICES[key][0] for key in sorted(policy.training_editor_keys(primary)))
+                first_record_notice = "\nFIRST RECORD: Nothing is preselected. Existing Discord specialization roles: " + (detected or "none") + ". Saving removes any of these roles not explicitly selected as primaries. Pilot changes require an administrator or Shyyyo Clan Leader."
             text = "Select certifications and primaries, then Save. Discord receives primary roles only; primary point limit is 9 inclusive."
-            if first:
-                text += " FIRST RECORD: existing Discord primary roles are prefilled as certified. Review them and enter any legacy Sheet certifications; the old Specializations tab is not imported automatically."
+            text += first_record_notice
             legacy = await db(lambda connection: connection.execute("SELECT role_state FROM legacy_training_imports WHERE guild=? AND member=?",(str(guild_id),str(member.id))).fetchone())
             if legacy and legacy[0] == "pending-review":
                 text += " LEGACY IMPORT: historical marks are preserved. No roles were changed by import. Review all selections; Save will reconcile Discord primary roles and enforce the 9-point limit."
-            await interaction.followup.send(text,view=TrainingEditor(interaction.user.id,member.id,record),ephemeral=True)
+            await interaction.followup.send(text,view=TrainingEditor(interaction.user.id,member.id,record,first_record_notice),ephemeral=True)
         except Exception as error:
             await failure(interaction,error)
 
@@ -520,18 +522,32 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         await interaction.response.defer(ephemeral=True,thinking=True)
         try:
             workflow.require_enabled()
-            await trainer(interaction)
-            if confirm:
-                text = await sheet_refresh(initialize=True,actor=interaction.user.id)
-                await interaction.followup.send(text,ephemeral=True)
-            else:
+            admin,_ = await trainer(interaction)
+            async with workflow.lock:
                 members = await roles.roster()
-                plans = await asyncio.to_thread(sheet_action,lambda connection,google: personnel_sheets.prepare(connection,google,guild_id,members))
-                await db(lambda connection: personnel_sheets.remember_preview(connection,guild_id,interaction.user.id,plans))
+                def sync(connection,google):
+                    if admin:
+                        return personnel_sheets.role_sync(connection,google,guild_id,members,interaction.user.id,
+                                                          confirm,enable_reserve,protected)
+                    plans = personnel_sheets.prepare(connection,google,guild_id,members)
+                    if confirm:
+                        personnel_sheets.require_preview(connection,guild_id,interaction.user.id,plans)
+                        return personnel_sheets.apply(connection,google,plans,True)
+                    personnel_sheets.remember_preview(connection,guild_id,interaction.user.id,plans)
+                    return plans,{}
+                result = await asyncio.to_thread(sheet_action,sync,confirm)
+            if confirm:
+                await interaction.followup.send(result,ephemeral=True)
+            else:
+                plans,report = result
                 summary = {plan["kind"]:{"before":plan["before"],"after":plan["after"]} for plan in plans}
-                summary["roster"]["layout_check"] = {"shyyyo_members":"B38:B40; Flight Lead B35",
-                    "two_row_shyyyo_heading":plans[0].get("legacy_header_merged",False)}
-                await interaction.followup.send("PREVIEW ONLY. Inspect the proposed names/cells before running again with confirm:True. Legacy Specializations and radio frequencies are untouched.",
+                if admin:
+                    summary["discord_roles"] = report
+                if "roster" in summary:
+                    summary["roster"]["layout_check"] = {"shyyyo_members":"B38:B40; Flight Lead B35",
+                        "two_row_shyyyo_heading":plans[0].get("legacy_header_merged",False)}
+                notice = " Review discord_roles: confirmation imports Discord primaries and eligible Reserve status into the database." if admin else ""
+                await interaction.followup.send("PREVIEW ONLY. Inspect changes before running again with confirm:True." + notice,
                     file=discord.File(io.BytesIO(json.dumps(summary,indent=2).encode("utf-8")),filename="roster-training-preview.json"),ephemeral=True)
         except Exception as error:
             await failure(interaction,error)

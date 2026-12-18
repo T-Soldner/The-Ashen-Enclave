@@ -9,7 +9,7 @@ from attendance import UTC, link, report, windows
 from collector import connect
 from discord_store import Store
 from discord_bot import scheduled_preview_slot
-from finalization import Workflow, finalize, ledger_totals, set_holiday
+from finalization import Workflow, finalize, ledger_totals, set_double_credit, set_holiday
 import promotions
 
 DID = "123456789012345678"
@@ -97,8 +97,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(not member["last_four"] for member in preview["members"]))
         for kind in ("planning", "recap-preview"):
             await self.workflow.scheduled_preview(kind, DAY, NOW)
-        self.assertEqual([call[0] for call in self.transport.calls], ["planning-ping"])
-        self.assertIn("[FD] Character -> Mandalorian Recruit", self.transport.calls[0][1])
+        self.assertEqual(self.transport.calls, [])
         self.assertEqual(self.rows("operation_credits"), [])
         self.assertTrue(self.store.run(lambda db: set_holiday(db, DAY, DID, enabled=False)))
         self.store.run(lambda db: set_holiday(db, DAY, DID))
@@ -107,6 +106,22 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn((DID, "Character", 0, 1), self.store.run(lambda db: ledger_totals(db, GUILD)))
         with self.assertRaisesRegex(ValueError, "already has finalized attendance"):
             self.store.run(lambda db: set_holiday(db, DAY, DID, enabled=False))
+
+    async def test_double_credit_counts_once_for_history_and_locks_after_finalize(self):
+        self.events()
+        self.assertTrue(self.store.run(lambda db: set_double_credit(db, DAY, "main", DID)))
+        self.assertFalse(self.store.run(lambda db: set_double_credit(db, DAY, "main", DID)))
+        self.assertTrue(self.store.run(lambda db: set_double_credit(db, DAY, "main", DID, False)))
+        self.store.run(lambda db: set_double_credit(db, DAY, "main", DID))
+        preview = self.store.run(lambda db: report(db, DAY, DAY, NOW))
+        self.assertEqual(preview["members"][0]["earned_in_report_range"], 2)
+        self.assertEqual(len(preview["members"][0]["last_four"]), 1)
+        self.store.run(lambda db: finalize(db, GUILD, DAY, "main", NOW))
+        self.assertEqual(len(self.rows("operation_credits")), 1)
+        self.assertIn((DID, "Character", 0, 2), self.store.run(lambda db: ledger_totals(db, GUILD)))
+        with self.assertRaisesRegex(ValueError, "already finalized"):
+            self.store.run(lambda db: set_double_credit(db, DAY, "main", DID, False))
+        self.assertTrue(self.store.run(lambda db: set_double_credit(db, DAY, "fun", DID)))
 
     def test_preview_slots_follow_eastern_daylight_time(self):
         for day, utc_hour in ((DAY, 21), (dt.date(2026, 7, 4), 20)):
@@ -123,13 +138,29 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         for workflow in (self.workflow, Workflow(self.store, self.transport, GUILD, enabled=True)):
             await workflow.scheduled_preview("planning", DAY, planning)
             await workflow.scheduled_preview("recap-preview", DAY, planning + dt.timedelta(hours=1))
-        forecast, recap = self.transport.calls
-        self.assertEqual(forecast[0], "planning-ping")
-        self.assertIn("[FD] Character -> Mandalorian Recruit (1 ops)", forecast[1])
+        recap, = self.transport.calls
         self.assertEqual(recap[0], "recap-preview")
         self.assertIn("Attended (1 linked members)", recap[1])
         for table in ("operation_credits", "promotion_jobs", "finalized_operations"):
             self.assertEqual(self.rows(table), [])
+
+    async def test_planning_forecast_requires_qualifying_recent_presence(self):
+        planning = windows(DAY)[0][2] - dt.timedelta(hours=1)
+        self.events()
+        await self.workflow.scheduled_preview("planning", DAY, planning)
+        self.assertEqual(self.transport.calls, [])
+        def mark_present(db):
+            with db:
+                db.execute("UPDATE events SET uids=? WHERE kind='PRESENCE' AND utc=?",
+                           (json.dumps([UID]), planning.isoformat()))
+        self.store.run(mark_present)
+        for _ in range(2):
+            await self.workflow.scheduled_preview("planning", DAY, planning)
+        post, = self.transport.calls
+        self.assertEqual(post[0], "planning")
+        self.assertIn("[FD] Character -> Mandalorian Recruit", post[1])
+        self.assertIsNone(post[2])
+        self.assertEqual(self.rows("operation_credits"), [])
 
     async def test_old_and_fun_session_warnings_do_not_block_main(self):
         self.events()
@@ -145,7 +176,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         await self.workflow.run(DAY, "main", now=NOW)
         self.assertEqual(len(self.rows("finalized_operations")), 1)
 
-    async def test_overlapping_unclosed_session_still_requires_review(self):
+    async def test_overlapping_unclosed_session_is_recorded_without_blocking(self):
         self.events()
         def insert(db):
             with db:
@@ -155,25 +186,32 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                     db.execute("INSERT INTO events VALUES (?,?,?,?,?,?)",
                                ("overlap", sequence, stamp, "PRESENCE", "[]", "other"))
         self.store.run(insert)
-        with self.assertRaisesRegex(ValueError, "overlap has no closing record"):
-            await self.workflow.run(DAY, "main", now=NOW)
-        self.assertEqual(self.rows("finalized_operations"), [])
+        await self.workflow.run(DAY, "main", now=NOW)
+        self.assertIn("Incomplete coverage", self.rows("finalized_operations")[0][4])
 
     async def test_full_success_and_repeat_are_idempotent(self):
+        self.transport.channels = {"planning": object()}
+        self.store.run(lambda db: link(db, "76561198000000002", "123456789012345679", "Absent", DAY.isoformat(), 0))
         self.events()
         await self.workflow.run(DAY, "main", now=NOW)
         await self.workflow.run(DAY, "main", now=NOW)
-        self.assertEqual(len(self.rows("operation_credits")), 1)
+        self.assertEqual(sorted(row[5] for row in self.rows("operation_credits")), ["attended", "missed"])
         self.assertEqual(self.transport.calls.count("apply"), 1)
         promotions_sent = [row for row in self.transport.calls if isinstance(row, tuple) and row[0] == "promotion"]
         recaps = [row for row in self.transport.calls if isinstance(row, tuple) and row[0] == "recap"]
+        planning = [row for row in self.transport.calls if isinstance(row, tuple) and row[0] == "planning"]
+        self.assertEqual(len(planning), 1)
+        self.assertIn("Mandalorian Recruit", planning[0][1])
+        self.assertNotIn("Absent", planning[0][1])
+        self.assertIsNone(planning[0][2])
         self.assertEqual(len(promotions_sent), 1)
         self.assertEqual(len(recaps), 1)
         self.assertIn("Congratulations to", promotions_sent[0][1])
         self.assertIn("Character: Mandalorian Recruit", recaps[0][1])
         self.assertIn(111, self.transport.current["roles"])
         self.assertEqual(self.transport.current["nickname"], "[MR] Character")
-        self.assertEqual(self.store.run(lambda db: ledger_totals(db, GUILD))[0][2:], (0, 1))
+        totals = self.store.run(lambda db: ledger_totals(db, GUILD))
+        self.assertEqual(next(row[2:] for row in totals if row[0] == DID), (0, 1))
 
     async def test_failures_do_not_announce_promotions(self):
         self.events()
@@ -207,18 +245,17 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.workflow.send_once("recap", "key", "text"))
         self.assertEqual(self.rows("workflow_posts")[0][3], "uncertain")
 
-    async def test_incomplete_evidence_held_without_writing(self):
+    async def test_incomplete_evidence_does_not_block_finalization(self):
         self.events(full=False)
-        with self.assertRaises(ValueError):
-            await self.workflow.run(DAY, "main", now=NOW)
-        self.assertEqual(self.rows("operation_credits"), [])
+        await self.workflow.run(DAY, "main", now=NOW)
+        self.assertEqual([row[5] for row in self.rows("operation_credits")], ["attended"])
 
-    async def test_explicit_review_preserves_earned_credit_not_guessed_absence(self):
+    async def test_partial_logs_credit_present_members_and_mark_others_missed(self):
         self.events(full=False)
         self.store.run(lambda db: link(db, "76561198000000002", "123456789012345679", "Other", "2026-11-07", 0))
         self.store.run(lambda db: finalize(db, GUILD, DAY, "main", NOW, reviewed_evidence=True))
         states = {row[4]: row[5] for row in self.rows("operation_credits")}
-        self.assertEqual(states, {"Character": "attended", "Other": "review"})
+        self.assertEqual(states, {"Character": "attended", "Other": "missed"})
 
     async def test_grace_period(self):
         self.events()

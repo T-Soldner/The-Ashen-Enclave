@@ -43,9 +43,11 @@ def enroll(db, google, application_id, discord_id, name, answers):
         snapshot = google.snapshot()
         if any(identity(entry["name"]) == identity(label) for entry in snapshot["entries"]):
             raise ValueError("A similarly named tracker entry already exists. Staff must verify its identity and preserve its existing total.")
-        row = google.new_member_row()
-        if db.execute("SELECT 1 FROM sheet_bindings WHERE sheet_row=?", (row,)).fetchone():
-            raise ValueError("Proposed row is reserved locally; staff review required.")
+        bound = db.execute("SELECT COALESCE(MAX(sheet_row), 1) FROM sheet_bindings").fetchone()[0]
+        reserved = [json.loads(receipt)["row"] for (receipt,) in db.execute(
+            "SELECT payload FROM application_onboarding WHERE state != 'complete'")]
+        minimum_row = max([bound, *reserved]) + 1
+        row = google.new_member_row(minimum_row)
         now = dt.datetime.now(UTC)
         since = (now + dt.timedelta(hours=eastern_offset(now))).date().isoformat()
         payload = {"row":row,"label":label,"since":since}
@@ -53,7 +55,7 @@ def enroll(db, google, application_id, discord_id, name, answers):
             db.execute("INSERT INTO application_onboarding VALUES (?,?,?,?,'sending')",
                        (str(application_id),did,steam,json.dumps(payload)))
         # A lost response must never cause a second new-member row on retry.
-        google.add_member(row,label)
+        google.add_member(row,label,minimum_row)
         with db:
             db.execute("UPDATE application_onboarding SET state='verified' WHERE application_id=?", (str(application_id),))
     source = next((entry for entry in google.snapshot()["entries"] if entry["row"] == payload["row"]), None)
