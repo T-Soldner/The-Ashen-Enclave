@@ -22,6 +22,8 @@ if (count _previous == count _keys && {(_keys - _previous) isEqualTo []}) exitWi
 } forEach [uniformContainer _unit, vestContainer _unit, backpackContainer _unit];
 private _primary = primaryWeapon _unit;
 if (_primary != "") then {_unit removeWeaponGlobal _primary};
+private _launcher = secondaryWeapon _unit;
+if (_launcher != "") then {_unit removeWeaponGlobal _launcher};
 if (backpack _unit != "") then {removeBackpackGlobal _unit};
 TAE_specializationAssignments set [_uid, _keys];
 _unit setVariable ["TAE_assignedSpecializations", _keys, true];

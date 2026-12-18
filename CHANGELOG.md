@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6.4 - December 17, 2026
+
+- Switching active certifications at the Specialization Gonk now removes equipped
+  launchers along with primary weapons, backpacks, and inventory contents.
+
 ## 1.3.6.3 - December 11, 2026
 
 - Added Andora's standard and long-range JT-12 jetpacks. Textures by Edonn.
