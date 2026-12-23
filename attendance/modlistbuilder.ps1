@@ -23,7 +23,9 @@ param(
     [switch]$UpdateWithSteamCMD,
     [switch]$UpdateArmaServer,
     [string]$ArmaServerPath = 'D:\ArmA3\A3Master',
-    [switch]$NoPause
+    [switch]$NoPause,
+    [switch]$AuditKeysOnly,
+    [string]$SignatureChecker
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -361,6 +363,126 @@ function Update-TaeAssignments([string]$ServerRoot) {
     Write-Host "TAE personnel export verified." -ForegroundColor Green
 }
 
+function Get-SignatureKeyHash($Signature) {
+    # A BISIGN starts with the serialized BIKEY: NUL-terminated name, length, blob.
+    if ($Signature.Length -gt 1MB) { return }
+    $data = [IO.File]::ReadAllBytes($Signature.FullName)
+    $offset = [Array]::IndexOf($data,[byte]0) + 1
+    if ($offset -lt 2 -or $offset + 4 -gt $data.Length) { return }
+    $size = [BitConverter]::ToUInt32($data,$offset)
+    $end = $offset + 4 + $size
+    if (!$size -or $end -ge $data.Length) { return }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($data,0,$end)).Replace('-','') }
+    finally { $sha.Dispose() }
+}
+
+function Invoke-KeyAudit($Selected, $KeyFolder, $Policy, $Report, $Checker, [bool]$Install) {
+    Assert-NoReparseAncestor $KeyFolder
+    if (!(Test-Path -LiteralPath $KeyFolder -PathType Container)) { throw "Missing server Keys directory: $KeyFolder" }
+    $approved = @{}
+    foreach ($row in (Import-Csv -LiteralPath $Policy)) {
+        if ($row.WorkshopId -notmatch '^\d+$' -or $row.Key -notmatch '^[\w. -]+\.bikey$' -or
+            $row.SHA256 -notmatch '^[A-F0-9]{64}$') { throw "Invalid key policy: $Policy" }
+        $approved["$($row.WorkshopId)/$($row.Key)"] = $row.SHA256
+    }
+    if (!$approved.Count) { throw 'Empty key policy.' }
+    $installed = @{}
+    foreach ($key in Get-ChildItem -LiteralPath $KeyFolder -File -Filter '*.bikey') {
+        Assert-NoReparseAncestor $key.FullName
+        $installed[$key.Name] = (Get-FileHash -LiteralPath $key.FullName -Algorithm SHA256).Hash
+    }
+    $results = [Collections.Generic.List[object]]::new()
+    function Record($mod, $file, $status, $detail) {
+        $results.Add([pscustomobject]@{ WorkshopId=$mod.Id; Mod=$mod.Name; File=$file; Status=$status; Detail=$detail })
+    }
+    # Only copy the exact bytes that passed the ID, filename and fingerprint checks.
+    foreach ($mod in $Selected) {
+        $seen = @{}
+        foreach ($key in Get-ChildItem -LiteralPath $mod.FullName -Recurse -File -Filter '*.bikey') {
+            Assert-NoReparseAncestor $key.FullName
+            $name = $key.Name
+            $id = "$($mod.Id)/$name"
+            $seen[$id] = $true
+            $bytes = [IO.File]::ReadAllBytes($key.FullName)
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') }
+            finally { $sha.Dispose() }
+            if ($installed.ContainsKey($name) -and $installed[$name] -ne $hash) {
+                Record $mod $name 'Conflict' $hash
+            } elseif ($installed.ContainsValue($hash)) {
+                Record $mod $name 'Already installed' $hash
+            } elseif (!$approved.ContainsKey($id)) {
+                Record $mod $name 'Unapproved' $hash
+            } elseif ($approved[$id] -ne $hash) {
+                Record $mod $name 'Changed' $hash
+            } elseif (!$Install) {
+                Record $mod $name 'Would install' $hash
+            } else {
+                $dest = Get-ChildPath $KeyFolder $name
+                $temp = Get-ChildPath $KeyFolder ([guid]::NewGuid().ToString('N') + '.tmp')
+                [IO.File]::WriteAllBytes($temp,$bytes)
+                try { [IO.File]::Move($temp,$dest) }
+                finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+                $installed[$name] = $hash
+                Record $mod $name 'Installed' $hash
+            }
+        }
+        foreach ($id in $approved.Keys) {
+            if ($id.StartsWith("$($mod.Id)/") -and !$seen[$id]) {
+                Record $mod ($id.Split('/')[1]) 'Missing source key' $approved[$id]
+            }
+        }
+    }
+    # A matching public key does not prove validity; only the optional
+    # Bohemia tool checks the signature against the package contents.
+    foreach ($mod in $Selected) {
+        $addons = Get-ChildPath $mod.FullName 'addons'
+        Assert-NoReparseAncestor $addons
+        if (!(Test-Path -LiteralPath $addons -PathType Container)) {
+            Record $mod 'addons' 'No Addons directory' ''
+            continue
+        }
+        $files = @(Get-ChildItem -LiteralPath $addons -Recurse -File)
+        $packages = @($files | Where-Object { $_.Extension -in '.pbo','.ebo' })
+        $signatures = @($files | Where-Object Extension -eq '.bisign')
+        foreach ($pbo in $packages) {
+            $prefix = $pbo.FullName + '.'
+            $signed = $false
+            $known = $false
+            foreach ($sig in $signatures) {
+                if (!$sig.FullName.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { continue }
+                $signed = $true
+                $fingerprint = Get-SignatureKeyHash $sig
+                if (!$fingerprint) { Record $mod $sig.Name 'Unreadable signature' ''; continue }
+                if ($installed.ContainsValue($fingerprint)) { $known = $true }
+                else { Record $mod $sig.Name 'Untrusted signature key' $fingerprint }
+            }
+            if (!$signed) { Record $mod $pbo.Name 'Unsigned' '' }
+            elseif (!$known) { Record $mod $pbo.Name 'No matching key' '' }
+        }
+        Record $mod 'addons' 'Inventory' "$($packages.Count) packages"
+    }
+    $results | Export-Csv -LiteralPath $Report -NoTypeInformation -Encoding UTF8
+    Write-Host "Signature report: $Report"
+    $results | Group-Object Status | ForEach-Object { Write-Host "$($_.Name): $($_.Count)" }
+    if ($results | Where-Object { $_.Status -notin 'Already installed','Installed','Inventory' }) {
+        Write-Warning 'Signature review required. Unapproved keys were not installed; no existing keys were removed.'
+    }
+    if (!$Checker) {
+        Write-Warning 'Inventory only. No signature validity check. Supply -SignatureChecker with the path to DSCheckSignatures.exe for deep verification.'
+        return
+    }
+    $deepLog = [IO.Path]::ChangeExtension($Report,'log')
+    foreach ($mod in $Selected) {
+        $addons = Get-ChildPath $mod.FullName 'addons'
+        if (!(Test-Path -LiteralPath $addons -PathType Container)) { continue }
+        & $Checker -deep $addons $KeyFolder | Out-File -LiteralPath $deepLog -Append -Encoding UTF8
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Review $($mod.Name) in $deepLog" }
+    }
+    Write-Host "Deep signature log: $deepLog"
+}
+
 function Read-Preset([string]$Path) {
     $settings = [Xml.XmlReaderSettings]::new()
     $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
@@ -514,6 +636,15 @@ try {
         Write-Host "Skipped-mod report: $reportPath"
     }
     if (-not $ready.Count) { throw 'No mods validated. Existing parameter file preserved; the shared cache may have changed.' }
+    if ($ModlistName -eq 'tae') {
+        Assert-ServerStopped
+        $auditPath = Get-ChildPath $LogsPath ("signature-audit-tae-$runId.csv")
+        try {
+            Invoke-KeyAudit $ready (Get-ChildPath $ParamOutputRoot 'Keys') (Join-Path $PSScriptRoot 'TAE-ApprovedKeys.csv') $auditPath $SignatureChecker (!$AuditKeysOnly -and !$failed.Count)
+        } catch {
+            Write-Warning "Signature audit incomplete: $($_.Exception.Message). Review keys before enforcing signatures."
+        }
+    }
     # Preserve preset order, one unquoted -mod=path; line per validated item.
     $lines = @($ready | ForEach-Object { '-mod=' + $_.FullName.Replace('\','/') + ';' })
     $lines += $serverOnlyLines
