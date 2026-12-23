@@ -1211,9 +1211,9 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             "Once formed, a clan must maintain **at least four active players**. Standard clans cap at **eight members**; "
             "Shyyyo Flight caps at **four**. Clans can request a shared armor style and color palette.",
             "**Training & Specializations**\n"
-            "Everyone starts with **Rifleman (0 points)**. Training earns certifications. You can hold more certifications "
+            "Everyone starts with **Standard Equipment (0 points)**. Training earns certifications. You can hold more certifications "
             "than you have active at once. At the in-game specialization Gonk, switch among your trained specializations "
-            "as long as your active picks total **9 points or less**.\n\n"
+            "as long as your active picks total **10 points or less**.\n\n"
             "Use **`/tae status`** to check your certifications and recorded primaries. "
             f"Reach out to <@&{personnel_policy.ADVISOR}> to arrange training.",
         )

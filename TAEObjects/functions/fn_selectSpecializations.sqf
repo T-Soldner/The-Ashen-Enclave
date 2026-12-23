@@ -7,9 +7,11 @@ if (_uid isEqualTo "" || {isNil "TAE_specializationCertifications"}) exitWith {}
 private _trained = TAE_specializationCertifications getOrDefault [_uid, []];
 if (count _keys > count _trained || {!(_keys isEqualTypeAll "")} ||
 	{count (_keys arrayIntersect _keys) != count _keys} || {(_keys - _trained) isNotEqualTo []}) exitWith {};
+private _catalog = call TAE_fnc_specializationCatalog;
+if ((_keys - (_catalog apply {_x select 0})) isNotEqualTo []) exitWith {};
 private _points = 0;
-{if ((_x select 0) in _keys) then {_points = _points + (_x select 2)}} forEach (call TAE_fnc_specializationCatalog);
-if (_points > 9) exitWith {};
+{if ((_x select 0) in _keys) then {_points = _points + (_x select 2)}} forEach _catalog;
+if (_points > 10) exitWith {};
 private _previous = TAE_specializationAssignments getOrDefault [_uid, []];
 if (count _previous == count _keys && {(_keys - _previous) isEqualTo []}) exitWith {};
 {

@@ -18,7 +18,7 @@ private _records = createHashMap;
         {if ((_x select 0) in _valid) then {_points = _points + (_x select 2)}} forEach _catalog;
         // Original assignments-only exports predate the separate certifications array.
         if !(isArray (_config >> "certifications")) then {_row set [1,_valid]};
-        if (_points <= 9 && {count _valid == count _keys} && {(_valid - (_row select 1)) isEqualTo []}) then {
+        if (_points <= 10 && {count _valid == count _keys} && {(_valid - (_row select 1)) isEqualTo []}) then {
             _row set [0,_valid];
         };
         _records set [_uid,_row];

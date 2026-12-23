@@ -18,22 +18,24 @@ CLANS = {
 # key: (display name, primary point cost, Discord primary-role ID)
 SPECIALIZATIONS = {
     "phoenix":("Rising Phoenix",4,1477486340051570792),
-    "lancer":("Lancer",8,1505320345807229109),
+    "lancer":("Lancer",7,1505320345807229109),
     "medic":("Medic",5,1477486340051570791),
     "marksman":("Marksman",3,1477486340051570790),
-    "at_aa":("AT/AA",6,1477486340038856904),
-    "grenadier":("Grenadier",3,1477486340038856903),
+    "at_aa":("AT/AA",7,1477486340038856904),
+    "grenadier":("Grenadier",4,1477486340038856903),
     "cqc":("CQC",3,1477486340038856902),
     "demo":("Demolitions",5,1477486340038856901),
-    "sniper":("Sniper",5,1477486340038856900),
+    "sniper":("Sniper",6,1477486340038856900),
     "communications":("Communications",2,1477486340038856899),
     "heavy":("Heavy Weapons",5,1477486340038856898),
-    "suas":("SUAS",3,1541884796144459807),
-    "csw":("CSW",9,1541884859473993789),
-    "rifleman":("Rifleman",0,None),
-    "dropship":("Dropship Pilot",9,1477486340030333099),
-    "starfighter":("Starfighter Pilot",9,None),  # Historical records only; the former role is Reserve.
+    "suas":("Droidsmith",3,1541884796144459807),
+    "csw":("CSW",8,1541884859473993789),
+    "rifleman":("Standard Equipment",0,None),
+    "dropship":("Dropship Pilot",8,1477486340030333099),
+    "starfighter":("Starfighter Pilot",8,None),  # Historical records only; the former role is Reserve.
+    "tech":("Tech",4,1585361181428940801),
 }
+
 PILOTS = {"dropship", "starfighter"}
 PILOT_ROLE_KEY = "dropship"  # Existing Discord role renamed to Pilot.
 PRIMARY_ROLES = {value[2] for value in SPECIALIZATIONS.values() if value[2]}
@@ -133,9 +135,9 @@ def validate_training(certified, primaries, old_certified=(), old_primaries=(), 
         raise ValueError("Unknown specialization.")
     if not primaries.issubset(certified):
         raise ValueError("Every primary must also be certified.")
-    points = sum(SPECIALIZATIONS[key][1] for key in primaries - PILOTS) + (9 if primaries & PILOTS else 0)
-    if points > 9:
-        raise ValueError(f"Primary selections cost {points}; the maximum is 9 points.")
+    points = sum(SPECIALIZATIONS[key][1] for key in primaries - PILOTS) + (SPECIALIZATIONS["dropship"][1] if primaries & PILOTS else 0)
+    if points > 10:
+        raise ValueError(f"Primary selections cost {points}; the maximum is 10 points.")
     pilot_changes = ((certified ^ set(old_certified)) | (primaries ^ set(old_primaries))) & PILOTS
     if pilot_changes and not allow_pilot:
         raise ValueError("Only administrators or Shyyyo Clan Leaders may change pilot certifications or primaries.")

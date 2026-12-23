@@ -43,7 +43,8 @@ private _rules = [
 	[["csw"], ["knd_Mortar_carry", "knd_womprat_csw_tripodCarry", "knd_womprat_csw_weaponCarry", "knd_mag_womprat_csw",
 		"KND_82mm_HE_Carryable", "KND_82mm_Smoke_Carryable", "KND_82mm_Flare_Carryable", "tae_blaster_turret_packed",
 		"tae_autonomous_aa_turret_packed", "tae_autonomous_at_turret_packed", "mti_armoury_mag_paap", "mti_armoury_mag_patp"]],
-	[["suas"], ["tae_seeker_droid_packed", "ACE_UAVBattery", "I_UavTerminal"]],
+	[["suas"], ["tae_seeker_droid_packed", "knd_vehicles_drones_reconDrone_throwable", "ACE_UAVBattery", "I_UavTerminal",
+		"mti_armoury_drones_mse_packed", "mti_armoury_drones_mse_gmc_packed", "mti_armoury_drones_mse_Spyro_packed"]],
 	[["medic"], ["MTI_Medisensor", "adv_aceCPR_AED"]]
 ];
 private _gated = [];
@@ -55,7 +56,12 @@ private _allowed = (_rifles + _sharedAmmo + _riflemanBackpacks) apply {toLower _
 	if ((_required - _assigned) isEqualTo []) then {_allowed append _names};
 } forEach _rules;
 
-private _full = call TAE_fnc_getArsenalItems;
+// Never let the shared Equipment or compatible ammo rules grant Tech gear.
+private _tech = call TAE_fnc_techArsenalItems;
+private _full = (call TAE_fnc_getArsenalItems) - _tech;
+if !("tech" in _assigned) then {
+	_tech = [];
+};
 private _engineerItems = if (_engineer) then {
 	_full select {toLower _x in _engineerOnly}
 } else {[]};
@@ -74,6 +80,7 @@ _allowed append (_ammo apply {toLower _x});
 
 private _filtered = _full select {
 	private _key = toLower _x;
+	if (_key == "1rnd_rc40_he_shell_rf") exitWith {[_assigned] call TAE_fnc_canDetonateDroid};
 	private _type = ([_x] call BIS_fnc_itemType) param [0, ""];
 	private _gl = _key find "ugl_" >= 0 || {_key find "ugl_mk" >= 0} ||
 		{_key find "_shell" >= 0 && {_key find "smoke" >= 0 || {_key find "grenade" >= 0} ||
@@ -91,4 +98,4 @@ private _filtered = _full select {
 		}
 	}
 };
-(_filtered + _engineerItems) select {[player,_x] call TAE_fnc_canUseGear}
+(_filtered + _engineerItems + _tech) select {[player,_x] call TAE_fnc_canUseGear}

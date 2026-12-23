@@ -59,7 +59,7 @@ def personnel(db, guild, wearables=None):
         ) or not any(pieces):
             raise ValueError("Invalid join wearable entry; expected a SteamID64 and three classnames.")
     costs = {key:spec[1] for key,spec in SPECIALIZATIONS.items() if key not in PILOTS}
-    costs["pilot"] = 9
+    costs["pilot"] = SPECIALIZATIONS["dropship"][1]
     rows = db.execute("""
         SELECT m.steam_id, t.primaries, t.certified FROM members m
         LEFT JOIN training_records t ON t.member=m.discord_id AND t.guild=?
@@ -71,8 +71,8 @@ def personnel(db, guild, wearables=None):
             continue
         trained = normalized(trained_raw) & costs.keys() if trained_raw is not None else set()
         primary = normalized(raw) if raw is not None else set()
-        if not primary <= trained or sum(costs[key] for key in primary) > 9:
-            print(f"Invalid primary selection for Steam ID ending {uid[-4:]}; using Rifleman.",file=sys.stderr)
+        if not primary <= trained or sum(costs[key] for key in primary) > 10:
+            print(f"Invalid primary selection for Steam ID ending {uid[-4:]}; using Standard Equipment.",file=sys.stderr)
             primary = set()
         result.append([uid, sorted(primary), sorted(trained), wearables.get(uid,[])])
     return result

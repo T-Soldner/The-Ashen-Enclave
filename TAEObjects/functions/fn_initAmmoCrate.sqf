@@ -61,8 +61,8 @@ private _added = [];
 {
 	private _config = configFile >> "CfgMagazines" >> _x;
 	if (isClass _config && {!(_x in _added)}) then {
-		// Fuel cans are supplies, even if upstream registers them as throwable magazines.
-		if (toLower _x == "knd_jetpacks_fuelcan") then {continue;};
+		// KND registers supplies and the throwable DSH-1 as magazines, not ordnance.
+		if (toLower _x in ["knd_jetpacks_fuelcan", "knd_vehicles_drones_recondrone_throwable"]) then {continue;};
 		if (_antiTankCrate && {_x in ["mti_armoury_mag_paap", "mti_armoury_mag_patp"]}) then {continue;};
 		if (_x in ["KND_82mm_HE_Carryable", "KND_82mm_Smoke_Carryable", "KND_82mm_Flare_Carryable"]) then {continue;};
 		private _ammo = configFile >> "CfgAmmo" >> getText (_config >> "ammo");

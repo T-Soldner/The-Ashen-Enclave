@@ -23,24 +23,30 @@ _back ctrlSetBackgroundColor [0.06, 0.07, 0.08, 0.98];
 ["RscText", 0.04, 0.025, 0.64, 0.10, "Specializations"] call _create;
 private _counter = ["RscText", 0.70, 0.025, 0.27, 0.10] call _create;
 private _status = _unit getVariable ["TAE_personnelStatus", "Personnel record loaded"];
-["RscText", 0.04, 0.13, 0.92, 0.07, "Rifleman (default) | " + _status] call _create;
+["RscText", 0.04, 0.13, 0.92, 0.07, "Standard Equipment (default) | " + _status] call _create;
 private _rows = [];
+private _catalog = call TAE_fnc_specializationCatalog;
+private _perColumn = 7 max (ceil ((count _catalog) / 2));
+private _step = 0.616 / _perColumn;
 {
 	_x params ["_key", "_name", "_cost"];
-	private _col = 0.04 + 0.48 * floor (_forEachIndex / 7);
-	private _row = 0.23 + 0.088 * (_forEachIndex mod 7);
+	private _col = 0.04 + 0.48 * floor (_forEachIndex / _perColumn);
+	private _row = 0.23 + _step * (_forEachIndex mod _perColumn);
 	private _check = ["RscCheckBox", _col, _row, 0.042, 0.062] call _create;
 	private _label = ["RscText", _col + 0.049, _row, 0.415, 0.062, format ["%1 (%2)", _name, _cost]] call _create;
 	private _available = _key in _trained;
 	_check cbSetChecked (_available && {_key in _active});
 	_check ctrlEnable _available;
+	if (_key == "tech") then {
+		_label ctrlSetTooltip "Buckler Shield, Sonar Device (20 m), guided and unguided wrist rockets, lethal Super Darts and pain-relief Stim Darts.";
+	};
 	if (!_available) then {
 		_check ctrlSetTooltip "Not certified";
 		_label ctrlSetTextColor [0.55, 0.57, 0.60, 1];
 		_label ctrlSetTooltip "Not certified";
 	};
 	_rows pushBack [_check, _key, _cost];
-} forEach (call TAE_fnc_specializationCatalog);
+} forEach _catalog;
 private _cancel = ["RscButton", 0.53, 0.89, 0.20, 0.075, "Cancel"] call _create;
 private _apply = ["RscButton", 0.76, 0.89, 0.20, 0.075, "Apply"] call _create;
 _apply ctrlSetTooltip "Changing specializations removes your primary weapon, launcher and backpack and empties your uniform and vest.";
@@ -54,9 +60,9 @@ private _refresh = {
 		_x params ["_check", "_key", "_cost"];
 		if (cbChecked _check) then {_points = _points + _cost; _keys pushBack _key};
 	} forEach _rows;
-	_counter ctrlSetText format ["%1/9 points", _points];
-	_counter ctrlSetTextColor ([[1, 1, 1, 1], [1, 0.38, 0.32, 1]] select (_points > 9));
-	_apply ctrlEnable (_points <= 9);
+	_counter ctrlSetText format ["%1/10 points", _points];
+	_counter ctrlSetTextColor ([[1, 1, 1, 1], [1, 0.38, 0.32, 1]] select (_points > 10));
+	_apply ctrlEnable (_points <= 10);
 	_display setVariable ["TAE_specializationSelection", _keys];
 };
 _display setVariable ["TAE_specializationRefresh", _refresh];

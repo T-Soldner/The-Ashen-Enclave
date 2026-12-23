@@ -48,6 +48,7 @@ class CfgPatches {
 			"TAEGear_Armors_Customs",
 			"TAEDrones",
 			"mti_armoury_props_locker",
+			"mti_armoury_drones_mse",
 			"SFA_Structure_Bed",
 			"knd_crates",
 			"knd_mortar"
@@ -162,7 +163,9 @@ class CfgFunctions {
 			class fullHealPlayer {};
 			class initRestrictedArsenal {};
 			class getArsenalItems {};
+			class techArsenalItems {};
 			class specializationCatalog {};
+			class canDetonateDroid {};
 			class getSpecializationArsenalItems {};
 			class canUseGear {};
 			class openSpecializationArsenal {};
@@ -281,6 +284,18 @@ class CfgWeapons {
 };
 
 class CfgVehicles {
+	// Keep the inherited JLTS action and IED requirement on all MTI variants.
+	class B_UGV_01_F;
+	class JLTS_UGV_MSE6: B_UGV_01_F {
+		class UserActions { class Detonate; };
+	};
+	class mti_armoury_drones_mse_base: JLTS_UGV_MSE6 {
+		class UserActions: UserActions {
+			class Detonate: Detonate {
+				condition = "alive this && {cameraOn isEqualTo this} && {'IED' in (this getVariable ['JLTS_mse6_var_configuration',[]])} && {[] call TAE_fnc_canDetonateDroid}";
+			};
+		};
+	};
 	class ls_terminal_base;
 	class Land_ls_terminal_01: ls_terminal_base { class Attributes; };
 	class TAE_GroundTerminal: Land_ls_terminal_01 {

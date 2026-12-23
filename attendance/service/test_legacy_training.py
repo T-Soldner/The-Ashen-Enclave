@@ -45,7 +45,7 @@ class ParsingTests(unittest.TestCase):
 
     def test_overbudget_preserved_not_truncated(self):
         row = self.parse(source(primary=("phoenix","marksman","lancer")))[0]
-        self.assertEqual(row["points"],15)
+        self.assertEqual(row["points"],14)
         self.assertIn("lancer",row["primaries"])
 
     def test_unknown_color_or_formula_blocks_row(self):
@@ -194,7 +194,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(prepared["rows"][0]["status"],"ready-primary-review-needed")
         legacy.apply(self.db,GUILD,"admin",prepared)
         record = policy.training_record(self.db,GUILD,"1")
-        self.assertEqual(sum(policy.SPECIALIZATIONS[key][1] for key in record["primaries"]),15)
+        self.assertEqual(sum(policy.SPECIALIZATIONS[key][1] for key in record["primaries"]),14)
 
     def test_import_cannot_confirm_someone_elses_preview(self):
         prepared = self.preview(self.entries(source()))

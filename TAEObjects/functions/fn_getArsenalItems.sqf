@@ -485,6 +485,10 @@
 	"mti_armoury_props_medical_Bacta_Item_1000",
 	"tae_blaster_turret_packed",
 	"tae_seeker_droid_packed",
+	"mti_armoury_drones_mse_packed",
+	"mti_armoury_drones_mse_gmc_packed",
+	"mti_armoury_drones_mse_Spyro_packed",
+	"knd_vehicles_drones_reconDrone_throwable",
 	"knd_Mortar_carry",
 	"knd_womprat_csw_tripodCarry",
 	"knd_womprat_csw_weaponCarry",
@@ -716,4 +720,4 @@
 	"tae_modular_pack_lr",
 	"tae_modular_pack_female",
 	"tae_modular_pack"
-]
+] + (call TAE_fnc_techArsenalItems)

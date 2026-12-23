@@ -65,7 +65,7 @@ class TrainingEditorPilotTests(unittest.TestCase):
             "certified": ["dropship", "starfighter", "medic", "rifleman"],
             "primaries": ["dropship", "starfighter"],
         })
-        self.assertIn("9/9 points):** Pilot", summary)
+        self.assertIn("8/10 points):** Pilot", summary)
         self.assertIn("Other certifications:** Medic", summary)
         self.assertNotIn("Starfighter", summary)
         self.assertIn("No training record", member_training_summary(None))
@@ -80,7 +80,7 @@ class TrainingEditorPilotTests(unittest.TestCase):
         self.assertEqual(policy.training_editor_keys(legacy), {"pilot"})
         certs, primary = policy.training_editor_record({"pilot", "medic"}, {"pilot"}, legacy, legacy)
         self.assertEqual(primary, legacy)
-        self.assertEqual(policy.validate_training(certs, primary, legacy, legacy), 9)
+        self.assertEqual(policy.validate_training(certs, primary, legacy, legacy), 8)
 
     def test_legacy_certification_with_new_primary_uses_renamed_role(self):
         certs, primary = policy.training_editor_record({"pilot"}, {"pilot"}, {"starfighter"}, set())
@@ -135,10 +135,18 @@ class PolicyTests(unittest.TestCase):
             self.assertTrue(policy.trainer_allowed(False,{role}))
         self.assertFalse(policy.trainer_allowed(False,{1477486340101902517}))
 
-    def test_nine_points_inclusive_and_unlimited_certifications(self):
+    def test_ten_points_inclusive_and_unlimited_certifications(self):
         certs = set(policy.SPECIALIZATIONS)-policy.PILOTS
         self.assertEqual(policy.validate_training(certs,{"phoenix","marksman","communications"}),9)
         self.assertEqual(policy.validate_training(certs,{"rifleman"}),0)
+        for picks in ({"phoenix","tech","communications"}, {"phoenix","sniper"},
+                      {"lancer","suas"}, {"csw","communications"}, {"demo","heavy"},
+                      {"dropship","communications"}):
+            self.assertEqual(policy.validate_training(picks,picks,allow_pilot=True),10)
+        for picks in ({"phoenix","at_aa"}, {"phoenix","lancer"}, {"lancer","grenadier"},
+                      {"tech","at_aa"}, {"lancer","tech"}, {"dropship","marksman"}, {"csw","cqc"}):
+            with self.assertRaises(ValueError):
+                policy.validate_training(picks,picks,allow_pilot=True)
         with self.assertRaises(ValueError):
             policy.validate_training(certs,{"medic","sniper"})
 
@@ -150,13 +158,13 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(policy.pilot_allowed(False,{policy.LEADER,policy.CLANS["shyyyo"]["role"]}))
         self.assertFalse(policy.pilot_allowed(False,{policy.SECOND,policy.CLANS["shyyyo"]["role"]}))
         for pilot in policy.PILOTS:
-            self.assertEqual(policy.validate_training({pilot},{pilot},allow_pilot=True),9)
+            self.assertEqual(policy.validate_training({pilot},{pilot},allow_pilot=True),8)
             with self.assertRaises(ValueError):
                 policy.validate_training({pilot},set())
             with self.assertRaises(ValueError):
                 policy.validate_training({pilot,"medic"},{pilot,"medic"},allow_pilot=True)
         # An ordinary trainer may edit other qualifications without changing pilot status.
-        self.assertEqual(policy.validate_training({"dropship","medic"},{"dropship"},{"dropship"},{"dropship"}),9)
+        self.assertEqual(policy.validate_training({"dropship","medic"},{"dropship"},{"dropship"},{"dropship"}),8)
 
     def test_command_limits_and_descriptions_remain_valid(self):
         counts = {}
@@ -646,13 +654,17 @@ class SheetTests(unittest.TestCase):
         both = json.dumps(["dropship","starfighter"])
         db.execute("INSERT INTO training_records VALUES (?,?,?,?,?,1,?,?)",
                    (GUILD,"1","Pilot Name",both,both,"trainer","2026-11-02"))
-        with patch.object(sheets,"read",return_value=[sheets.LEGACY_HEADERS]):
+        old_names = {"Standard Equipment": "Rifleman", "Droidsmith": "SUAS"}
+        old_headers = [old_names.get(name, name) for name in sheets.LEGACY_HEADERS]
+        with patch.object(sheets,"read",return_value=[old_headers]):
             plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Pilot Name","roles":set()}],True)
-        self.assertEqual(len(plan["after"][0]),20)
+        self.assertEqual(len(plan["after"][0]),21)
+        for name in ("Tech", "Standard Equipment", "Droidsmith"):
+            self.assertIn(name, plan["after"][0])
         self.assertIn("Pilot",plan["after"][0])
         self.assertNotIn("Dropship Pilot",plan["after"][0])
         self.assertNotIn("Starfighter Pilot",plan["after"][0])
-        self.assertEqual(plan["after"][1][2],9)
+        self.assertEqual(plan["after"][1][2],8)
         self.assertEqual(plan["after"][1][sheets.HEADERS.index("Pilot")],"X")
         for request in plan["requests"]:
             if "updateCells" in request:

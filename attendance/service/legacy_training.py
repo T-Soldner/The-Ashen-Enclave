@@ -124,7 +124,7 @@ def plan(db,guild,entries,members):
         elif policy.training_record(db,guild,candidates[0]):
             item["status"] = "existing-record-not-overwritten"
         else:
-            item["status"] = "ready-primary-review-needed" if entry["points"] > 9 else "ready"
+            item["status"] = "ready-primary-review-needed" if entry["points"] > 10 else "ready"
         output.append(item)
     for item in output:
         if item["member"] and sum(other["member"] == item["member"] for other in output) > 1:

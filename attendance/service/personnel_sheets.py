@@ -16,13 +16,14 @@ TRAINING_TITLE = "Specialization Tracker"
 TRAINING_ARCHIVE_ID = 1483591832
 TRAINING_ARCHIVE_TITLE = "Archived Specializations"
 WC, RM = 1477486340080799938, 1477486340080799946
-LEGACY_SPECS = list(policy.SPECIALIZATIONS)
+LEGACY_SPECS = [key for key in policy.SPECIALIZATIONS if key != "tech"]
 TRACKER_SPECS = {key: value[:2] for key, value in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
-TRACKER_SPECS["pilot"] = ("Pilot", 9)
+TRACKER_SPECS["pilot"] = ("Pilot", policy.SPECIALIZATIONS["dropship"][1])
 SPECS = list(TRACKER_SPECS)
 LEGACY_HEADERS = ["Member","Group","Primary points"] + [policy.SPECIALIZATIONS[key][0] for key in LEGACY_SPECS] + ["Last trainer","Updated UTC"]
 HEADERS = ["Member","Group","Primary points"] + [name for name, _ in TRACKER_SPECS.values()] + ["Last trainer","Updated UTC"]
 SPEC_END = 3 + len(SPECS)
+PRE_TECH_HEADERS = [name for name in HEADERS if name != "Tech"]
 
 
 def tracker_specs(keys):
@@ -287,7 +288,8 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
     if len(rows) > 1000:
         raise ValueError("Training tracker exceeds its safe capacity.")
     before = read(google,training_range(tab_title)) if tab_exists else []
-    if tab_exists and (not before or before[0] not in (HEADERS, LEGACY_HEADERS)):
+    existing_headers = [{"SUAS": "Droidsmith", "Rifleman": "Standard Equipment"}.get(name, name) for name in before[0]] if before else []
+    if tab_exists and existing_headers not in (HEADERS, LEGACY_HEADERS, PRE_TECH_HEADERS):
         raise ValueError("Managed specialization tracker headers differ; no legacy or unknown tab will be overwritten.")
     requests = [] if tab_exists else [{"addSheet":{"properties":{"sheetId":sheet_id,"title":tab_title,
         "gridProperties":{"rowCount":1000,"columnCount":21,"frozenRowCount":1,"frozenColumnCount":1,"hideGridlines":True}}}}]
@@ -305,8 +307,8 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
                     fmt["textFormat"]["bold"] = True
                     fmt["backgroundColor"] = {"red":1,"green":.9,"blue":.3} if mark == "primary" else {"red":.72,"green":.9,"blue":.68}
             item = {"userEnteredValue":{"numberValue":value} if isinstance(value,int) else {"stringValue":value},"userEnteredFormat":fmt}
-            if index and col == 2 and value > 9:
-                item["note"] = "Historical primary marks exceed 9 points. Preserved for review; not granted to Discord by import."
+            if index and col == 2 and value > 10:
+                item["note"] = "Historical primary marks exceed 10 points. Preserved for review; not granted to Discord by import."
                 item["userEnteredFormat"]["backgroundColor"] = {"red":1,"green":.65,"blue":.65}
             if 3 <= col < SPEC_END:
                 item["note"] = "Primary (yellow)" if index and formats[index-1][col-3] == "primary" else "Certified (green)" if index and formats[index-1][col-3] else f"Primary cost: {TRACKER_SPECS[SPECS[col-3]][1]}"
@@ -314,7 +316,7 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
         native_rows.append({"values":cells})
     requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":21},
                    "rows":native_rows,"fields":"userEnteredValue,userEnteredFormat,note"}}]
-    if not tab_exists or before[0] == LEGACY_HEADERS:
+    if not tab_exists or before[0] != HEADERS:
         for begin,end,width in [(0,1,240),(1,2,120),(2,3,90),(3,SPEC_END,125),(SPEC_END,len(HEADERS),230)]:
             requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"COLUMNS","startIndex":begin,"endIndex":end},"properties":{"pixelSize":width},"fields":"pixelSize"}})
         requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":0,"endIndex":1},"properties":{"pixelSize":52},"fields":"pixelSize"}})

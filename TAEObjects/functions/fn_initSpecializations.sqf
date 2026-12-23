@@ -35,6 +35,15 @@ if (isServer) then {
 };
 
 if (hasInterface) then {
+	// Shared GL crates and transfers bypass the specialization arsenal.
+	["CAManBase", "FiredMan", {
+		params ["_unit", "", "", "", "", "_magazine", "_projectile"];
+		if (_unit != player || {toLower _magazine != "1rnd_rc40_he_shell_rf"}) exitWith {};
+		if !([] call TAE_fnc_canDetonateDroid) then {
+			deleteVehicle _projectile;
+			hintSilent "RC40 HE requires Droidsmith and Demolitions.";
+		};
+	}] call CBA_fnc_addClassEventHandler;
     // Wait through briefing, then give the mission's starting loadout time to settle.
     [{time > 0 && {!isNull player} && {local player} && {alive player}}, {
         [{_this call TAE_fnc_applyJoinWearable}, [player], 2] call CBA_fnc_waitAndExecute;
@@ -48,6 +57,8 @@ if (hasInterface) then {
 		private _pilot = "pilot" in _keys;
 		private _demo = "demo" in _keys;
 		private _medic = "medic" in _keys;
+		private _engineerSpecs = ["pilot", "demo", "tech"];
+		private _engineer = (_engineerSpecs arrayIntersect _keys) isNotEqualTo [];
 		if (!isNil "mti_common_fnc_setUnitTrait") then {
 			{
 				_x params ["_trait", "_requirements"];
@@ -55,15 +66,15 @@ if (hasInterface) then {
 				if (_enabled isNotEqualTo ((_requirements arrayIntersect _previous) isNotEqualTo [])) then {
 					[player, _trait, _enabled] call mti_common_fnc_setUnitTrait;
 				};
-			} forEach [["pilot", ["pilot"]], ["tech", ["pilot", "demo"]], ["demo", ["demo"]], ["medic", ["medic"]], ["cqc", ["cqc"]]];
+			} forEach [["pilot", ["pilot"]], ["tech", _engineerSpecs], ["demo", ["demo"]], ["medic", ["medic"]], ["cqc", ["cqc"]]];
 		};
 		if (_pilot isNotEqualTo ("pilot" in _previous)) then {
 			[player, "pilot", [0, 1] select _pilot] call ls_common_fnc_setSkill;
 			player setVariable ["TAE_pilotPermission", _pilot, true];
 		};
-		if ((_pilot || _demo) isNotEqualTo ("pilot" in _previous || {"demo" in _previous})) then {
-			player setUnitTrait ["Engineer", _pilot || _demo];
-			player setVariable ["ACE_IsEngineer", [0, 1] select (_pilot || _demo), true];
+		if (_engineer isNotEqualTo ((_engineerSpecs arrayIntersect _previous) isNotEqualTo [])) then {
+			player setUnitTrait ["Engineer", _engineer];
+			player setVariable ["ACE_IsEngineer", [0, 1] select _engineer, true];
 		};
 		if (_demo isNotEqualTo ("demo" in _previous)) then {
 			player setUnitTrait ["ExplosiveSpecialist", _demo];

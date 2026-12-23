@@ -56,7 +56,7 @@ human House Karr member, regardless of clan.
 `/tae training edit member:...` opens two private multiselect controls:
 
 1. Certified specializations: any number, no point cap.
-2. Primary specializations: must also be certified, maximum **9 points inclusive**.
+2. Primary specializations: must also be certified, maximum **10 points inclusive**.
 
 Save validates the full selection and updates Discord roles for PRIMARIES ONLY.
 The managed Sheet tracks both states. Old primary roles removed from the selection
@@ -66,25 +66,26 @@ the member's nickname/rank are not changed. Concurrent/stale editors are refused
 | Specialization | Primary cost | Discord primary role |
 | --- | --- | --- |
 | Rising Phoenix | 4 | 1477486340051570792 |
-| Lancer | 8 | 1505320345807229109 |
+| Lancer | 7 | 1505320345807229109 |
 | Medic | 5 | 1477486340051570791 |
 | Marksman | 3 | 1477486340051570790 |
-| AT/AA | 6 | 1477486340038856904 |
-| Grenadier | 3 | 1477486340038856903 |
+| AT/AA | 7 | 1477486340038856904 |
+| Grenadier | 4 | 1477486340038856903 |
 | CQC | 3 | 1477486340038856902 |
 | Demolitions | 5 | 1477486340038856901 |
-| Sniper | 5 | 1477486340038856900 |
+| Sniper | 6 | 1477486340038856900 |
 | Communications | 2 | 1477486340038856899 |
 | Heavy Weapons | 5 | 1477486340038856898 |
-| SUAS | 3 | 1541884796144459807 |
-| CSW | 9 | 1541884859473993789 |
-| Rifleman | 0 | Sheet-only, no supplied Discord role |
-| Dropship Pilot | 9 | 1477486340030333099 |
-| Starfighter Pilot | 9 | 1477486340030333098 |
+| Droidsmith | 3 | 1541884796144459807 |
+| Tech | 4 | 1585361181428940801 |
+| CSW | 8 | 1541884859473993789 |
+| Standard Equipment | 0 | Sheet-only, no supplied Discord role |
+| Dropship Pilot | 8 | 1477486340030333099 |
+| Starfighter Pilot | 8 | 1477486340030333098 |
 
 Only administrators or members holding BOTH Clan Leader and Shyyyo may change
-either pilot certification or pilot primary. A pilot primary uses all 9 points;
-Rifleman may coexist because it costs zero. Non-pilot trainers may change unrelated
+either pilot certification or pilot primary. A pilot primary uses 8 points and can pair with Communications;
+Standard Equipment may coexist because it costs zero. Non-pilot trainers may change unrelated
 qualifications while leaving an existing pilot qualification unchanged.
 
 The first editor prefills existing Discord primary roles as certified/primary for
@@ -129,7 +130,7 @@ The original source marks and import evidence are retained locally, including
 unmatched/departed rows. Bean, Oracle, Lanval and THE_SAM were confirmed departed by
 the user on November 3, 2026 and are not mapped/imported to current namesakes.
 
-Historical primary selections above 9 points are preserved, flagged in the preview
+Historical primary selections above 10 points are preserved, flagged in the preview
 and highlighted in the new tracker. They are not silently trimmed or granted as
 Discord roles. The importer's name/time is an import audit, not an invented claim
 about who originally trained the member; the Sheet labels original trainer unknown.
@@ -154,7 +155,7 @@ inserts are idempotent and do not remove Discord roles or existing attendance da
 
 An authorized trainer must explicitly review each imported member through
 `/tae training edit` and Save before reconciling their Discord primary roles. This
-enforces the current 9-point and pilot restrictions. The original colors remain
+enforces the current 10-point and pilot restrictions. The original colors remain
 available for comparison. A legacy-pending record permits this one reviewed role
 reconciliation; afterward external role drift is blocked as usual. Existing pilot
 Discord roles cannot be removed by an ordinary trainer during reconciliation.
@@ -259,7 +260,7 @@ The new commands live under /tae with fresh runtime staff checks. Existing
 - Verify admins and own-clan leaders can decide, but other clan leaders cannot.
 - Verify full groups cannot accept; related leaders count toward capacity.
 - Verify clan roles replace old group/Freelancer roles, leaving rank unrelated.
-- Save Phoenix + Marksman + Communications = 9, reject totals above 9.
+- Save Phoenix + Marksman + Communications = 9, reject totals above 10.
 - Verify certifications alone add no Discord roles; only primaries grant them.
 - Verify pilot restrictions apply to both certification and primary changes.
 - Inspect yellow/green Sheet marks, trainer/date, operation-planning receipt, and

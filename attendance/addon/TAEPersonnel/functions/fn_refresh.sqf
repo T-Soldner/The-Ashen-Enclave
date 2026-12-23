@@ -40,7 +40,7 @@ private _invalid = _rows findIf {
         {count (_primary arrayIntersect _primary) != count _primary}) exitWith {true};
     private _cost = 0;
     {if ((_x select 0) in _primary) then {_cost = _cost + (_x select 2)}} forEach _catalog;
-    if (_cost > 9 || {_gear isNotEqualTo [] && {count _gear != 3 || {!(_gear isEqualTypeParams ["","",""])}}}) exitWith {true};
+    if (_cost > 10 || {_gear isNotEqualTo [] && {count _gear != 3 || {!(_gear isEqualTypeParams ["","",""])}}}) exitWith {true};
     if (_gear findIf {_x != "" && {!isClass (configFile >> "CfgWeapons" >> _x)}} >= 0) then {
         diag_log "[TAEPersonnel] Skipped one wearable with an unknown class.";
         _gear = [];

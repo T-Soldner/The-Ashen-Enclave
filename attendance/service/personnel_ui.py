@@ -9,7 +9,7 @@ import personnel_sheets
 import legacy_training
 
 TRAINING_CHOICES = {key: (name,cost) for key,(name,cost,_) in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
-TRAINING_CHOICES["pilot"] = ("Pilot",9)
+TRAINING_CHOICES["pilot"] = ("Pilot", policy.SPECIALIZATIONS["dropship"][1])
 
 
 def member_training_summary(record):
@@ -19,9 +19,9 @@ def member_training_summary(record):
     primaries = policy.training_editor_keys(record["primaries"])
     labels = lambda keys: ", ".join(name for key,(name,_) in TRAINING_CHOICES.items() if key in keys) or "None"
     points = sum(cost for key,(_,cost) in TRAINING_CHOICES.items() if key in primaries)
-    return (f"**Your training record**\n**Recorded primaries ({points}/9 points):** {labels(primaries)}\n"
+    return (f"**Your training record**\n**Recorded primaries ({points}/10 points):** {labels(primaries)}\n"
             f"**Other certifications:** {labels(certified - primaries - {'rifleman'})}\n"
-            "Rifleman is available by default. Temporary Gonk selections are not shown here.")
+            "Standard Equipment is available by default. Temporary Gonk selections are not shown here.")
 
 def check_error(stage,error):
     """Read-only diagnostics: report the failed step, not a mutation warning."""
@@ -367,7 +367,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
             self.original_certified,self.original_primaries = set(record["certified"]),set(record["primaries"])
             self.certified = policy.training_editor_keys(self.original_certified) if self.revision else set()
             self.primaries = policy.training_editor_keys(self.original_primaries) if self.revision else set()
-            for field,title in [("certified","Certified specializations (unlimited)"),("primaries","Primary specializations (maximum 9 points)")]:
+            for field,title in [("certified","Certified specializations (unlimited)"),("primaries","Primary specializations (maximum 10 points)")]:
                 select = discord.ui.Select(placeholder=title,min_values=0,max_values=len(TRAINING_CHOICES),
                     options=[discord.SelectOption(label=f"{name} ({cost} pts)",value=key,default=key in getattr(self,field))
                              for key,(name,cost) in TRAINING_CHOICES.items()])
@@ -379,7 +379,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     for option in select.options:
                         option.default = option.value in getattr(self,field)
                     points = sum(TRAINING_CHOICES[key][1] for key in self.primaries)
-                    await interaction.response.edit_message(content=f"Editing <@{self.member}>. Primary points: {points}/9. Every primary must be certified. Changes are not applied until Save. Pilot changes require an administrator or Shyyyo Clan Leader." + first_record_notice,view=self)
+                    await interaction.response.edit_message(content=f"Editing <@{self.member}>. Primary points: {points}/10. Every primary must be certified. Changes are not applied until Save. Pilot changes require an administrator or Shyyyo Clan Leader." + first_record_notice,view=self)
                 select.callback = choose
                 self.add_item(select)
 
@@ -424,11 +424,11 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                 record = {"revision":0,"certified":primary,"primaries":primary}
                 detected = ", ".join(TRAINING_CHOICES[key][0] for key in sorted(policy.training_editor_keys(primary)))
                 first_record_notice = "\nFIRST RECORD: Nothing is preselected. Existing Discord specialization roles: " + (detected or "none") + ". Saving removes any of these roles not explicitly selected as primaries. Pilot changes require an administrator or Shyyyo Clan Leader."
-            text = "Select certifications and primaries, then Save. Discord receives primary roles only; primary point limit is 9 inclusive."
+            text = "Select certifications and primaries, then Save. Discord receives primary roles only; primary point limit is 10 inclusive."
             text += first_record_notice
             legacy = await db(lambda connection: connection.execute("SELECT role_state FROM legacy_training_imports WHERE guild=? AND member=?",(str(guild_id),str(member.id))).fetchone())
             if legacy and legacy[0] == "pending-review":
-                text += " LEGACY IMPORT: historical marks are preserved. No roles were changed by import. Review all selections; Save will reconcile Discord primary roles and enforce the 9-point limit."
+                text += " LEGACY IMPORT: historical marks are preserved. No roles were changed by import. Review all selections; Save will reconcile Discord primary roles and enforce the 10-point limit."
             await interaction.followup.send(text,view=TrainingEditor(interaction.user.id,member.id,record,first_record_notice),ephemeral=True)
         except Exception as error:
             await failure(interaction,error)
@@ -510,7 +510,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     # Raw grid evidence is retained in the import receipt, not the chat attachment.
                     report = {"rows":[{key:value for key,value in entry.items() if key != "source"} for entry in prepared["rows"]],
                               "roles_changed":False,"source_sheet_changed":False}
-                    await interaction.followup.send("PREVIEW ONLY. Ready rows can be imported as records; ambiguous identities need legacy-map. Existing records are preserved. Primary totals above 9 are retained for staff review, never granted automatically. Confirm within 15 minutes with legacy-import confirm:True.",
+                    await interaction.followup.send("PREVIEW ONLY. Ready rows can be imported as records; ambiguous identities need legacy-map. Existing records are preserved. Primary totals above 10 are retained for staff review, never granted automatically. Confirm within 15 minutes with legacy-import confirm:True.",
                         file=discord.File(io.BytesIO(json.dumps(report,indent=2).encode("utf-8")),filename="legacy-training-preview.json"),ephemeral=True)
         except Exception as error:
             await failure(interaction,error)
