@@ -3,7 +3,13 @@ if (!isServer || {isNull _box} || {!(_box isKindOf "TAE_Demo_Crate" || {_box isK
 _box setVariable ["TAE_ammoInitialized", true];
 
 private _items = call TAE_fnc_getArsenalItems;
-private _glMagazines = [];
+// Some standalone launchers and alternate explosive muzzles inherit rifle classes.
+// The arsenal list below still limits which rounds can enter either supply crate.
+private _glMagazines = [
+	"TAE_1Rnd_HE_Grenade_shell", "TAE_3Rnd_HE_Grenade_shell", "3AS_3UGL_MK54_HE_shell",
+	"IDA_HE_LauncherGrenade", "IDA_HE_RifleGrenade", "TAE_3AS_3Rnd_HE_Grenade_shell",
+	"TAE_3AS_3Rnd_HEAT_Grenade_shell", "TAE_mti_armoury_mag_Bowcaster_Heavy_2"
+];
 private _atMagazines = [];
 private _antiTankCrate = _box isKindOf "TAE_AT_Crate";
 private _glCrate = _box isKindOf "TAE_GL_Crate";
@@ -70,9 +76,7 @@ private _added = [];
 		private _isDemolition = _simulation in ["shotmine", "shotdirectionalbomb", "shotpipebomb"];
 		private _isAT = _x in _atMagazines || {_simulation in ["shotrocket", "shotmissile"]};
 		private _include = if (_antiTankCrate) then {_isAT} else {
-			if (_glCrate) then {_x in _glMagazines} else {
-				!_isAT && {!(_x in _glMagazines)} && {_isDemolition || {_x in _throwableMagazines}}
-			}
+			_x in _glMagazines || {!_glCrate && {!_isAT} && {_isDemolition || {_x in _throwableMagazines}}}
 		};
 		if (_include) then {
 			_box addMagazineCargoGlobal [_x, 20];
@@ -94,4 +98,7 @@ if (_box isKindOf "TAE_Demo_Crate") then {
 	if (_antiTankCrate && {_x in _items} && {isClass (configFile >> "CfgWeapons" >> _x)}) then {
 		_box addItemCargoGlobal [_x, 15];
 	};
-} forEach ["knd_z6rocket", "knd_z6rocket_AA", "knd_z6rocket_AT"];
+} forEach [
+	"TAE_knd_z6rocket", "TAE_knd_z6rocket_AA", "TAE_knd_z6rocket_AT",
+	"TAE_knd_wristrocket", "TAE_knd_wristrocket_unguided"
+];

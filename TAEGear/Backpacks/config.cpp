@@ -440,8 +440,8 @@ class CfgVehicles {
 		scope = 1;
 		scopeArsenal = 0;
 		class TransportMagazines {
-			class AT { magazine = "JMSLLTE_HH12_AT_Mag"; count = 3; };
-			class AA { magazine = "JMSLLTE_HH12_AA_Mag"; count = 1; };
+			class AT { magazine = "TAE_JMSLLTE_HH12_AT_Mag"; count = 3; };
+			class AA { magazine = "TAE_JMSLLTE_HH12_AA_Mag"; count = 1; };
 		};
 	};
 	class tae_modular_pack_grenadier : tae_modular_pack {

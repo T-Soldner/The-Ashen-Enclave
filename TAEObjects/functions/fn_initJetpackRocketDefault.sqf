@@ -8,8 +8,8 @@ if (!hasInterface) exitWith {};
     if !(isNil {_pack getVariable "knd_jetpack_ammotype"} &&
         {isNil {_pack getVariable "knd_jetpack_ammoitem"}} &&
         {_pack getVariable ["knd_jetpack_loaded", true]}) exitWith {};
-    private _ammo = getText (configFile >> "CfgWeapons" >> "knd_z6rocket_AT" >> "knd_JetpackAmmoType");
+    private _ammo = getText (configFile >> "CfgWeapons" >> "TAE_knd_z6rocket_AT" >> "knd_JetpackAmmoType");
     if (_ammo isEqualTo "" || {!isClass (configFile >> "CfgAmmo" >> _ammo)}) exitWith {};
     _pack setVariable ["knd_jetpack_ammotype", _ammo, true];
-    _pack setVariable ["knd_jetpack_ammoitem", "knd_z6rocket_AT", true];
+    _pack setVariable ["knd_jetpack_ammoitem", "TAE_knd_z6rocket_AT", true];
 }, 0.25] call CBA_fnc_addPerFrameHandler;

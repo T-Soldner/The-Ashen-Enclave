@@ -19,7 +19,7 @@ private _loadout = [
 	]],
 	["tae_karr_armor_medium_fd", [
 		["LFP_westarcarabine_Mag", 20, 60],
-		["3AS_ThermalDetonator", 5, 1],
+		["TAE_3AS_ThermalDetonator", 5, 1],
 		["3AS_SmokeWhite", 5, 1]
 	]],
 	["tae_modular_pack", [

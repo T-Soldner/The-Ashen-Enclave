@@ -14,7 +14,7 @@ private _kit = [
         ["knd_jetpacks_fuelCan",3,1],["ACE_painkillers",2,10]
     ]],
     ["tae_karr_armor_medium_fd",[
-        ["ACE_morphine",2],["3AS_ThermalDetonator",4,1],["3AS_SmokeWhite",4,1],
+        ["ACE_morphine",2],["TAE_3AS_ThermalDetonator",4,1],["3AS_SmokeWhite",4,1],
         ["LFP_westarcarabine_Mag",25,60],["knd_westar_pistol_mag",4,25]
     ]],
     ["tae_jetpack_JT12",[

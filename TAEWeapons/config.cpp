@@ -4,7 +4,9 @@ class CfgPatches {
 		author = "TAE Mod Team";
 		url = "https://discord.gg/9zgGp5QSW7";
 		requiredVersion = 1.60;
-		requiredAddons[] = { "IDA_INDEP", "mti_armoury_weapons_hpb", "3AS_Equipment", "mti_armoury_explosives_compat", "knd_amban" };
+		requiredAddons[] = { "IDA_INDEP", "mti_armoury_weapons_hpb", "3AS_Equipment", "mti_armoury_explosives_compat", "knd_amban",
+			"3AS_Weapons", "IDA_Ammo", "IDA_Republic", "knd_gadgets_core",
+			"JMSLLTE_w_launchers", "JMSLLTE_wep_mags", "mti_armoury_weapons_bowcaster" };
 		units[] = {};
 		weapons[] = {
 			"tae_TargetingScope_FP2",
@@ -18,6 +20,145 @@ class CfgPatches {
 };
 
 class CfgAmmo {
+	class ammo_Penetrator_Titan_AT;
+	class 3AS_ammo_Penetrator_MK41;
+	class 3AS_Detonator_1RND;
+	class TAE_3AS_Detonator_1RND: 3AS_Detonator_1RND {
+		hit = 20;
+		indirectHit = 12;
+		indirectHitRange = 6;
+	};
+
+	class knd_wrist_round_unguided;
+	class TAE_knd_wrist_round_unguided: knd_wrist_round_unguided {
+		hit = 65;
+		indirectHit = 15;
+		indirectHitRange = 6;
+	};
+
+	class knd_wrist_round;
+	class TAE_knd_wrist_round: knd_wrist_round {
+		hit = 90;
+		indirectHit = 12;
+		indirectHitRange = 3;
+	};
+
+	class knd_ammo_z6Rocket_HEAT;
+	class TAE_knd_ammo_z6Rocket_HEAT: knd_ammo_z6Rocket_HEAT {
+		hit = 180;
+		indirectHit = 35;
+		indirectHitRange = 8;
+		submunitionAmmo = "";
+	};
+
+	class TAE_knd_ammo_z6Rocket_AT_Penetrator: ammo_Penetrator_Titan_AT { hit = 450; };
+	class knd_ammo_z6Rocket_AT;
+	class TAE_knd_ammo_z6Rocket_AT: knd_ammo_z6Rocket_AT {
+		hit = 250;
+		indirectHit = 20;
+		indirectHitRange = 3;
+		submunitionAmmo = "TAE_knd_ammo_z6Rocket_AT_Penetrator";
+	};
+
+	class knd_ammo_z6rocket_AA;
+	class TAE_knd_ammo_z6rocket_AA: knd_ammo_z6rocket_AA {
+		hit = 300;
+		indirectHit = 30;
+		indirectHitRange = 6;
+		submunitionAmmo = "";
+	};
+
+	class TAE_3AS_M_Mk40_AT_Penetrator: 3AS_ammo_Penetrator_MK41 { hit = 250; };
+	class 3AS_M_Mk40_AT;
+	class TAE_3AS_M_Mk40_AT: 3AS_M_Mk40_AT {
+		hit = 175;
+		indirectHit = 20;
+		indirectHitRange = 3;
+		submunitionAmmo = "TAE_3AS_M_Mk40_AT_Penetrator";
+	};
+
+	class TAE_JMSLLTE_HH12_AT_Penetrator: ammo_Penetrator_Titan_AT { hit = 850; };
+	class JMSLLTE_HH12_AT;
+	class TAE_JMSLLTE_HH12_AT: JMSLLTE_HH12_AT {
+		hit = 800;
+		indirectHit = 30;
+		indirectHitRange = 4;
+		submunitionAmmo = "TAE_JMSLLTE_HH12_AT_Penetrator";
+	};
+
+	class JMSLLTE_HH12_AA;
+	class TAE_JMSLLTE_HH12_AA: JMSLLTE_HH12_AA {
+		hit = 600;
+		indirectHit = 50;
+		indirectHitRange = 8;
+	};
+
+	class TAE_IDA_Missile_Blue_Penetrator: ammo_Penetrator_Titan_AT { hit = 700; };
+	class IDA_Missile_Blue;
+	class TAE_IDA_Missile_Blue: IDA_Missile_Blue {
+		hit = 650;
+		indirectHit = 40;
+		indirectHitRange = 5;
+		submunitionAmmo = "TAE_IDA_Missile_Blue_Penetrator";
+	};
+
+	class G_40mm_HE;
+	class TAE_G_40mm_HE: G_40mm_HE {
+		hit = 80;
+		indirectHit = 15;
+		indirectHitRange = 6;
+	};
+
+	class 3AS_MK54_HE;
+	class TAE_3AS_MK54_HE: 3AS_MK54_HE {
+		hit = 80;
+		indirectHit = 15;
+		indirectHitRange = 6;
+	};
+
+	class IDA_HE_LauncherGrenade;
+	class TAE_IDA_HE_LauncherGrenade: IDA_HE_LauncherGrenade {
+		hit = 80;
+		indirectHit = 15;
+		indirectHitRange = 6;
+	};
+
+	class IDA_RifleGrenade;
+	class TAE_IDA_RifleGrenade: IDA_RifleGrenade {
+		hit = 60;
+		indirectHit = 12;
+		indirectHitRange = 5;
+	};
+
+	class 3AS_MPL_25mm_HE;
+	class TAE_3AS_MPL_25mm_HE: 3AS_MPL_25mm_HE {
+		hit = 55;
+		indirectHit = 10;
+		indirectHitRange = 5;
+	};
+
+	class TAE_3AS_MPL_25mm_HEAT_Penetrator: ammo_Penetrator_Titan_AT { hit = 100; };
+	class 3AS_MPL_25mm_HEAT;
+	class TAE_3AS_MPL_25mm_HEAT: 3AS_MPL_25mm_HEAT {
+		hit = 110;
+		indirectHit = 6;
+		indirectHitRange = 2;
+		submunitionAmmo = "TAE_3AS_MPL_25mm_HEAT_Penetrator";
+		submunitionDirectionType = "SubmunitionModelDirection";
+		submunitionInitSpeed = 1000;
+		submunitionParentSpeedCoef = 0;
+		submunitionInitialOffset[] = {0,0,-0.2};
+		triggerOnImpact = 1;
+		deleteParentWhenTriggered = 0;
+	};
+
+	class mti_armoury_ammo_Bowcaster_Heavy;
+	class TAE_mti_armoury_ammo_Bowcaster_Heavy: mti_armoury_ammo_Bowcaster_Heavy {
+		hit = 55;
+		indirectHit = 8;
+		indirectHitRange = 4;
+	};
+
 	class 3AS_Detpack;
 	class TAE_DetPack_Ammo: 3AS_Detpack {
 		defaultMagazine = "TAE_DetPack";
@@ -50,7 +191,68 @@ class CfgAmmo {
 	};
 };
 
+class CfgMagazineWells {
+	class TAE_HH12 { TAE_Magazines[] = {"TAE_JMSLLTE_HH12_AT_Mag", "TAE_JMSLLTE_HH12_AA_Mag"}; };
+	class TAE_PLX1 { TAE_Magazines[] = {"TAE_IDA_PLX1_Rocket"}; };
+	class UGL_40x36 { TAE_Magazines[] = {"TAE_1Rnd_HE_Grenade_shell"}; };
+	class 3UGL_40x36 { TAE_Magazines[] = {"TAE_3Rnd_HE_Grenade_shell"}; };
+	class 3AS_MPL_MagWell { TAE_Magazines[] = {"TAE_3AS_3Rnd_HE_Grenade_shell", "TAE_3AS_3Rnd_HEAT_Grenade_shell"}; };
+	class mti_armoury_magwell_bowcaster_heavy { TAE_Magazines[] = {"TAE_mti_armoury_mag_Bowcaster_Heavy_2"}; };
+};
+
 class CfgMagazines {
+	// Fixed RPS-6 and 3AS/IDA GL magazines keep their original IDs.
+	class 3AS_ThermalDetonator;
+	class TAE_3AS_ThermalDetonator: 3AS_ThermalDetonator {
+		ammo = "TAE_3AS_Detonator_1RND";
+	};
+	class CA_LauncherMagazine;
+	class 3AS_MK40_AT_Guided: CA_LauncherMagazine {
+		ammo = "TAE_3AS_M_Mk40_AT";
+	};
+	class JMSLLTE_HH12_AT_Mag;
+	class TAE_JMSLLTE_HH12_AT_Mag: JMSLLTE_HH12_AT_Mag {
+		ammo = "TAE_JMSLLTE_HH12_AT";
+	};
+	class JMSLLTE_HH12_AA_Mag;
+	class TAE_JMSLLTE_HH12_AA_Mag: JMSLLTE_HH12_AA_Mag {
+		ammo = "TAE_JMSLLTE_HH12_AA";
+	};
+	class IDA_PLX1_Rocket;
+	class TAE_IDA_PLX1_Rocket: IDA_PLX1_Rocket {
+		ammo = "TAE_IDA_Missile_Blue";
+	};
+	class 1Rnd_HE_Grenade_shell;
+	class TAE_1Rnd_HE_Grenade_shell: 1Rnd_HE_Grenade_shell {
+		ammo = "TAE_G_40mm_HE";
+	};
+	class 3Rnd_HE_Grenade_shell;
+	class TAE_3Rnd_HE_Grenade_shell: 3Rnd_HE_Grenade_shell {
+		ammo = "TAE_G_40mm_HE";
+	};
+	class CA_Magazine;
+	class 3AS_3UGL_MK54_HE_shell: CA_Magazine {
+		ammo = "TAE_3AS_MK54_HE";
+	};
+	class IDA_HE_LauncherGrenade: 1Rnd_HE_Grenade_shell {
+		ammo = "TAE_IDA_HE_LauncherGrenade";
+	};
+	class IDA_HE_RifleGrenade: 1Rnd_HE_Grenade_shell {
+		ammo = "TAE_IDA_RifleGrenade";
+	};
+	class 3AS_3Rnd_HE_Grenade_shell;
+	class TAE_3AS_3Rnd_HE_Grenade_shell: 3AS_3Rnd_HE_Grenade_shell {
+		ammo = "TAE_3AS_MPL_25mm_HE";
+	};
+	class 3AS_3Rnd_HEAT_Grenade_shell;
+	class TAE_3AS_3Rnd_HEAT_Grenade_shell: 3AS_3Rnd_HEAT_Grenade_shell {
+		ammo = "TAE_3AS_MPL_25mm_HEAT";
+	};
+	class mti_armoury_mag_Bowcaster_Heavy_2;
+	class TAE_mti_armoury_mag_Bowcaster_Heavy_2: mti_armoury_mag_Bowcaster_Heavy_2 {
+		ammo = "TAE_mti_armoury_ammo_Bowcaster_Heavy";
+	};
+
 	class knd_mag_amban;
 	class tae_mag_Amban: knd_mag_amban {
 		author = "House Kandosii";
@@ -100,6 +302,45 @@ class CowsSlot;
 class PointerSlot;
 
 class CfgWeapons {
+	class knd_wristrocket_unguided;
+	class TAE_knd_wristrocket_unguided: knd_wristrocket_unguided {
+		knd_WristWrocketAmmoType = "TAE_knd_wrist_round_unguided";
+	};
+	class knd_wristrocket;
+	class TAE_knd_wristrocket: knd_wristrocket {
+		knd_WristWrocketAmmoType = "TAE_knd_wrist_round";
+	};
+	class knd_z6rocket;
+	class TAE_knd_z6rocket: knd_z6rocket {
+		knd_JetpackAmmoType = "TAE_knd_ammo_z6Rocket_HEAT";
+	};
+	class knd_z6rocket_AT;
+	class TAE_knd_z6rocket_AT: knd_z6rocket_AT {
+		knd_JetpackAmmoType = "TAE_knd_ammo_z6Rocket_AT";
+	};
+	class knd_z6rocket_AA;
+	class TAE_knd_z6rocket_AA: knd_z6rocket_AA {
+		knd_JetpackAmmoType = "TAE_knd_ammo_z6rocket_AA";
+	};
+
+	class GrenadeLauncher;
+	class Throw: GrenadeLauncher {
+		class 3AS_Detonator;
+		class TAE_Detonator: 3AS_Detonator {
+			magazines[] = {"TAE_3AS_ThermalDetonator"};
+		};
+		muzzles[] += {"TAE_Detonator"};
+	};
+
+	class Launcher_Base_F;
+	class JMSLLTE_HH12_launcher: Launcher_Base_F {
+		magazineWell[] += {"TAE_HH12"};
+	};
+	class launch_B_Titan_Short_F;
+	class IDA_PLX1: launch_B_Titan_Short_F {
+		magazineWell[] += {"TAE_PLX1"};
+	};
+
 	class Default;
 	class Put: Default {
 		class PutMuzzle;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6.13 - December 23, 2026
+
+- Rebalanced wrist rockets. Unguided rockets now have a wider blast, while guided rockets deal more damage on a direct hit.
+- Rebalanced jetpack rockets, the RPS-6, HH-12 and PLX-1 to give dedicated shoulder launchers a stronger punch against vehicles.
+- Adjusted blast damage and radius for thermal detonators, grenade launcher rounds, rifle grenades and heavy Bowcaster bolts.
+- Updated the arsenal and resupply crates. The AT crate now stocks both wrist rocket types, and the grenade launcher and demolition crates carry the rebalanced launcher rounds and heavy Bowcaster bolts.
+
 ## 1.3.6.12 - December 23, 2026
 
 - Fixed an issue that prevented the Specialization Arsenal from opening through the ACE interaction menu.
