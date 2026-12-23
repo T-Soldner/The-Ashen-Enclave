@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6.9 - December 23, 2026
+
+- Added three purple hearts to each side of Samantha's chest armor to match her helmet.
+- Renamed the Delta-7 from "Ashwing" to "Ashen Wraith" and the V-wing Starfighter to V-wing "Ashen Viper".
+
 ## 1.3.6.8 - December 23, 2026
 
 - Added Shen's custom JT-12 jetpack to the arsenal in standard and long-range radio variants.
