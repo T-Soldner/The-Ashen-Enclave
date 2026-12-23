@@ -2,7 +2,7 @@
 
 The server-only addon now logs SteamID64 and in-game name separately from
 attendance evidence. Identity detections never award attendance, including on
-training days or the other group's Mondays. Existing Saturday windows still apply.
+training days or the other group's Mondays. Only scheduled attendance windows count.
 Name records use numeric character codes, so player-controlled names cannot
 inject attendance delimiters or Discord mentions. The collector reads them using
 its existing incremental RPT cursor; no polling of players or remote API added.

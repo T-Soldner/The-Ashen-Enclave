@@ -159,8 +159,8 @@ def recap_preview(db, day, session="main", now=None, display_names=None, schedul
     now = now or dt.datetime.now(UTC)
     if session not in ("main", "fun"):
         raise ValueError("Choose main or fun.")
-    if day.weekday() != 5:
-        raise ValueError("Automatic operation recaps apply to Saturdays only.")
+    if not any(key == f"{day}:{session}" for key, _, _ in windows(day, db)):
+        raise ValueError("No such operation scheduled for that date.")
     holiday = bool(holiday_dates(db, day, day))
     data = report(db, day, day, now)
     identifier = f"{day}:{session}"
@@ -177,7 +177,7 @@ def recap_preview(db, day, session="main", now=None, display_names=None, schedul
         lines.append("Holiday: qualifying attendees can earn credit; nobody receives a miss.")
     warnings = operation["warnings"]
     if operation["closed"]:
-        begin, end = next((start, finish) for key, start, finish in windows(day) if key == identifier)
+        begin, end = next((start, finish) for key, start, finish in windows(day, db) if key == identifier)
         issue = coverage_issue(db, begin, end)
         if issue:
             warnings = [*warnings, issue]

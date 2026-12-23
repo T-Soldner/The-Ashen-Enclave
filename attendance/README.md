@@ -17,7 +17,7 @@ credentials, Discord changes or Google Sheet writes are performed.
 ## Implemented
 
 - UTC join/leave events and a compact presence snapshot every 60 seconds.
-- Saturdays 14:00-17:00 and 19:00-22:00 America/New_York, current US DST rules.
+- The addon logs Saturdays 14:00-17:00 and 19:00-22:00 America/New_York. Only the main afternoon window counts by default.
 - Connected-user snapshots include the lobby while a mission is running.
 - Headless clients/invalid Steam IDs excluded; identities stored as text.
 - Local SQLite importer, durable offsets, duplicate protection and backups.
@@ -45,7 +45,7 @@ date. November 7 is the first Saturday after the November 2 manual test. Existin
 links/baselines cannot be overwritten silently. No bulk Sheet import is done.
 Reports are JSON printed in PowerShell, recomputed without changing totals.
 
-- Saturday main/fun windows use Eastern DST, independent of the server timezone.
+- Saturday main and explicitly scheduled fun windows use Eastern DST, independent of the server timezone.
 - Only linked active members can activate an operation. Empty windows and visitors
   alone do not create one. More than 300 confirmed seconds earns credit.
 - Reconnect intervals combine within the same window. Overlaps do not double-count.
@@ -61,9 +61,9 @@ Reports are JSON printed in PowerShell, recomputed without changing totals.
   RANGE and since the member's tracking date. Use a sufficiently broad date range.
   Accepted LOAs show `excused` without adding ops; other nonattendance is
   `review-no-credit`, never an automatic absence or missed-op alert.
-- Monday manual logging tests do not count automatically. Explicit manual-operation
-  scheduling/credit is not implemented yet. V1 records do not identify manual vs
-  automatic logging; manual logging inside a Saturday window is eligible normally.
+- Manual logging counts only inside scheduled windows. Admins can schedule one
+  19:00-22:00 Eastern fun op on any date (see COMMANDS.md). Previously finalized
+  fun ops remain in reports.
 
 The Eastern helper implements US rules since 2007 without an extra tzdata download;
 if US DST law changes it must be updated. No external packages are required.
@@ -109,7 +109,7 @@ are still disabled. Local simulated tests are not a live deployment confirmation
 
 ## Remaining work
 
-Explicit manual operations, verified self-service account linking,
+Verified self-service account linking,
 bulk initial totals import, unattended absence posting, ledger correction tooling
 remain next-stage work. Google exports and applications now exist behind explicit
 configuration; see SHEETS_AND_APPLICATIONS.md for read-only binding first, approved

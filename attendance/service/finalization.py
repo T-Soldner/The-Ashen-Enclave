@@ -4,7 +4,7 @@ import datetime as dt
 import hashlib
 import json
 
-from attendance import UTC, double_credit_operations, finalized_credit_total, holiday_dates, report, windows
+from attendance import UTC, double_credit_operations, eastern_offset, finalized_credit_total, holiday_dates, report, windows
 from absence import coverage_issue
 import promotions
 import absence
@@ -13,6 +13,9 @@ import loa
 
 def initialize(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS scheduled_fun (
+            day TEXT PRIMARY KEY, marked_by TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS attendance_holidays (
             day TEXT PRIMARY KEY, marked_by TEXT NOT NULL
         );
@@ -60,14 +63,31 @@ def set_holiday(db, day, actor_id, enabled=True):
             return db.execute("DELETE FROM attendance_holidays WHERE day=?", (day.isoformat(),)).rowcount == 1
 
 
+def set_fun_schedule(db, day, actor_id, enabled=True, now=None):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        now = now or dt.datetime.now(UTC)
+        if db.execute("SELECT 1 FROM finalized_operations WHERE operation=?", (f"{day}:fun",)).fetchone():
+            raise ValueError("That operation is already finalized.")
+        if now + dt.timedelta(hours=eastern_offset(now)) >= dt.datetime.combine(day, dt.time(19), UTC):
+            raise ValueError("Schedule or cancel before 7 PM Eastern on the operation date.")
+        if enabled:
+            if not db.execute("INSERT OR IGNORE INTO scheduled_fun VALUES (?,?)", (day.isoformat(), str(actor_id))).rowcount:
+                raise ValueError("Already scheduled for that date.")
+        else:
+            if not db.execute("DELETE FROM scheduled_fun WHERE day=?", (day.isoformat(),)).rowcount:
+                raise ValueError("No fun operation scheduled for that date.")
+            db.execute("DELETE FROM double_credit_operations WHERE operation=?", (f"{day}:fun",))
+
+
 def set_double_credit(db, day, session, actor_id, enabled=True):
-    if session not in ("main", "fun") or day.weekday() != 5:
-        raise ValueError("Choose a Saturday and main or fun.")
     operation = f"{day}:{session}"
     with db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM finalized_operations WHERE operation=?", (operation,)).fetchone():
             raise ValueError("That operation is already finalized. No credits or records were changed.")
+        if enabled and not any(key == operation for key, _, _ in windows(day, db)):
+            raise ValueError("Schedule that operation first.")
         if enabled:
             return db.execute("INSERT OR IGNORE INTO double_credit_operations VALUES (?, ?)",
                               (operation, str(actor_id))).rowcount == 1
@@ -76,7 +96,8 @@ def set_double_credit(db, day, session, actor_id, enabled=True):
 
 def automatic_sessions(db, guild_id, day, now):
     """Only actual operations need Discord preflight. Recheck late evidence next poll."""
-    due = {key for key, _, end in windows(day) if now >= end + dt.timedelta(minutes=15)}
+    slots = windows(day, db)
+    due = {key for key, _, end in slots if now >= end + dt.timedelta(minutes=15)}
     if not due:
         return []
     # Resume incomplete external work for finalized sessions, never voided training.
@@ -89,15 +110,16 @@ def automatic_sessions(db, guild_id, day, now):
     qualified = set()
     if due - existing.keys():
         qualified = {op["operation"] for op in report(db, day, day, now)["operations"]}
-    return [key for key, _, _ in windows(day) if key in due and existing.get(key, key in qualified)]
+    return [key for key, _, _ in slots if key in due and existing.get(key, key in qualified)]
 
 
 def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
     now = now or dt.datetime.now(UTC)
-    if session not in ("main", "fun") or day.weekday() != 5:
-        raise ValueError("Choose a Saturday and main or fun.")
     identifier = f"{day}:{session}"
-    begin, end = next((a, b) for key, a, b in windows(day) if key == identifier)
+    slot = next((slot for slot in windows(day, db) if slot[0] == identifier), None)
+    if not slot:
+        raise ValueError("No such operation scheduled for that date.")
+    _, begin, end = slot
     if now < end + dt.timedelta(minutes=15):
         raise ValueError("Wait until 15 minutes after the operation window ends.")
     with db:

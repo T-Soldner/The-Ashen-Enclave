@@ -30,9 +30,11 @@ class AbsenceTests(unittest.TestCase):
         self.root.cleanup()
 
     def operation(self, day, kind="main", full=True, target_attends=False):
-        identifier, begin, end = next(row for row in windows(dt.date.fromisoformat(day)) if row[0].endswith(kind))
         def action(db):
             with db:
+                if kind == "fun":
+                    db.execute("INSERT INTO scheduled_fun VALUES (?, 'admin')", (day,))
+                identifier, begin, end = next(row for row in windows(dt.date.fromisoformat(day), db) if row[0].endswith(kind))
                 for minute in range(181 if full else 7):
                     stamp = begin + dt.timedelta(minutes=minute)
                     uids = [PRESENT] if minute <= 6 else []

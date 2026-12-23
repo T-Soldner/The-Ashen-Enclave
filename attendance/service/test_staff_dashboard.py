@@ -84,6 +84,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         form = await self.form(section,"op-credit")
         fields = {p.name:f for p,f in form.fields}
         fields["day"]._value = "2026-12-19"
+        self.assertTrue({"schedule-fun", "cancel-fun"} <= {o.value for o in fields["action"].options})
         fields["action"]._values = ["set-double"]
         fields["session"]._values = ["main"]
         await form.on_submit(self.click)

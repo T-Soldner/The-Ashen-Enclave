@@ -11,6 +11,7 @@ from discord_store import Store
 from discord_bot import scheduled_preview_slot
 from finalization import Workflow, automatic_sessions, finalize, ledger_totals, set_double_credit, set_holiday
 import promotions
+from finalization import set_fun_schedule
 
 DID = "123456789012345678"
 UID = "76561198000000001"
@@ -121,7 +122,39 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn((DID, "Character", 0, 2), self.store.run(lambda db: ledger_totals(db, GUILD)))
         with self.assertRaisesRegex(ValueError, "already finalized"):
             self.store.run(lambda db: set_double_credit(db, DAY, "main", DID, False))
-        self.assertTrue(self.store.run(lambda db: set_double_credit(db, DAY, "fun", DID)))
+        with self.assertRaisesRegex(ValueError, "Schedule"):
+            self.store.run(lambda db: set_double_credit(db, DAY, "fun", DID))
+
+    def test_one_off_fun(self):
+        day = DAY + dt.timedelta(days=3)
+        self.store.run(lambda db: set_fun_schedule(db, day, DID, now=NOW))
+        key, start, end = self.store.run(lambda db: windows(day, db))[0]
+        self.assertEqual(start, dt.datetime(2026,11,11,0,tzinfo=UTC))
+        self.assertFalse(self.store.run(lambda db: windows(day + dt.timedelta(days=7), db)))
+        with self.assertRaises(ValueError):
+            self.store.run(lambda db: set_fun_schedule(db, day, DID, False, start))
+        def record(db):
+            with db:
+                for minute in range(181):
+                    stamp = (start + dt.timedelta(minutes=minute)).isoformat()
+                    db.execute("INSERT INTO events VALUES (?,?,?,?,?,?)", ("extra",minute+1,stamp,"PRESENCE",json.dumps([UID]),"test"))
+                db.execute("INSERT INTO events VALUES (?,?,?,?,?,?)", ("extra",182,stamp,"END","[]","test"))
+        self.store.run(record)
+        after = end + dt.timedelta(minutes=15)
+        self.assertEqual(self.store.run(lambda db: automatic_sessions(db,GUILD,day,after)), [key])
+        self.assertEqual(self.store.run(lambda db: finalize(db,GUILD,day,"fun",after)), key)
+        self.store.run(lambda db: db.execute("DELETE FROM scheduled_fun").connection.commit())
+        self.assertEqual(self.store.run(lambda db: windows(day, db))[0][0], key)
+
+    def test_cancel_preserves_main(self):
+        before = NOW - dt.timedelta(days=3)
+        self.store.run(lambda db: set_fun_schedule(db, DAY, DID, now=before))
+        self.store.run(lambda db: set_double_credit(db, DAY, "fun", DID))
+        self.store.run(lambda db: set_fun_schedule(db, DAY, DID, False, before))
+        self.assertEqual(self.store.run(lambda db: db.execute("SELECT * FROM double_credit_operations").fetchall()), [])
+        self.assertEqual(self.store.run(lambda db: windows(DAY, db)), windows(DAY))
+        with self.assertRaises(ValueError):
+            self.store.run(lambda db: finalize(db,GUILD,DAY,"fun",NOW))
 
     def test_preview_slots_follow_eastern_daylight_time(self):
         for day, utc_hour in ((DAY, 21), (dt.date(2026, 7, 4), 20)):
@@ -168,7 +201,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             with db:
                 for session, stamp in (
                     ("last-week", "2026-10-31T19:00:00+00:00"),
-                    ("fun", windows(DAY)[1][1].isoformat()),
+                    ("fun", "2026-11-08T00:00:00+00:00"),
                 ):
                     db.execute("INSERT INTO events VALUES (?,?,?,?,?,?)",
                                (session, 1, stamp, "PRESENCE", "[]", "other"))
@@ -361,6 +394,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.transport.current["roles"] = [111, promotions.RANKS[1]["role"]]
         def extra(db):
             with db:
+                db.execute("INSERT INTO scheduled_fun VALUES ('2026-11-07','admin')")
                 for minute in range(7):
                     stamp = dt.datetime(2026,11,8,0,minute,tzinfo=UTC).isoformat()
                     db.execute("INSERT INTO events VALUES (?,?,?,?,?,?)", ("fun", minute+1, stamp, "PRESENCE", json.dumps([UID]), "test"))

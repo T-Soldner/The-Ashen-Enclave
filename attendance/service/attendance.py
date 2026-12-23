@@ -54,13 +54,21 @@ def eastern_offset(utc):
     return -4 if start <= utc < end else -5
 
 
-def windows(day):
+def windows(day, db=None):
     if day.year < 2007:
         raise ValueError("Dates before 2007 are not supported")
-    if day.weekday() != 5:
-        return []
+    slots = [("main", 14, 17)] if day.weekday() == 5 else []
+    # Standalone collector databases may not have the Discord workflow schema.
+    if db is not None:
+        tables = {row[0] for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('scheduled_fun','finalized_operations')")}
+        if (("scheduled_fun" in tables and db.execute(
+                "SELECT 1 FROM scheduled_fun WHERE day=?", (day.isoformat(),)).fetchone())
+                or ("finalized_operations" in tables and db.execute(
+                "SELECT 1 FROM finalized_operations WHERE operation=?", (f"{day}:fun",)).fetchone())):
+            slots.append(("fun", 19, 22))
     result = []
-    for label, start, end in (("main", 14, 17), ("fun", 19, 22)):
+    for label, start, end in slots:
         probe = dt.datetime.combine(day, dt.time(12), UTC)
         offset = eastern_offset(probe)
         begin = dt.datetime.combine(day, dt.time(start), UTC) - dt.timedelta(hours=offset)
@@ -199,7 +207,7 @@ def report(db, start_day, end_day, now=None):
     doubled = double_credit_operations(db, start_day, end_day)
     day = start_day
     while day <= end_day:
-        for identifier, begin, end in windows(day):
+        for identifier, begin, end in windows(day, db):
             seconds = {uid: seconds_in(intervals.get(uid, []), begin, end)
                        for uid, _, _, _, since in members if since and day.isoformat() >= since}
             if day in holidays:

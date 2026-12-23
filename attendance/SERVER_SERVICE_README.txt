@@ -53,6 +53,11 @@ confirming it saves identity mappings ONLY, not qualifications or roles.
 Keep this flag OFF until the read-only personnel-check and deployment review pass.
 First roster-sync writes require the same trainer's fresh, unchanged preview.
 Legacy Specializations stays intact; new records use a separate Training Tracker.
+Only Saturday main (2-5 PM Eastern) recurs. In /tae-admin dashboard > Operations >
+Operation credit, schedule or cancel one fun op (7-10 PM Eastern) before its start.
+Leave session blank. On off days run TAEAttendance_manual = true; on the server
+for the full window, then set it back to false. The bot does not control logging.
+
 Keep existing live attendance/auto-from flags unchanged. To enable the Saturday
 previews, add "--enable-scheduled-recap", "--operation-planning-channel-id",
 "1477486341691408487" to bot_args. The bot needs View Channel and Send Messages in

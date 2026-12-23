@@ -24,6 +24,10 @@ class PromotionTests(unittest.TestCase):
         self.temp.cleanup()
 
     def operation(self, fun=False):
+        if fun:
+            import finalization
+            finalization.initialize(self.db)
+            self.db.execute("INSERT INTO scheduled_fun VALUES ('2026-11-07','admin')")
         base = dt.datetime(2026, 11, 8, 0, tzinfo=UTC) if fun else dt.datetime(2026, 11, 7, 19, tzinfo=UTC)
         with self.db:
             for minute in range(7):

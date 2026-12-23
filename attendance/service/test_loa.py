@@ -140,6 +140,7 @@ class WorkflowTests(unittest.TestCase):
         self.save(message("11/07-11/14"))
         def events(db):
             with db:
+                db.execute("INSERT INTO scheduled_fun VALUES ('2026-11-07','admin')")
                 for session, hour, identities in (("main", 19, [UID]), ("fun", 0, ["76561198000000002"])):
                     day = 7 if session == "main" else 8
                     for minute in range(7):

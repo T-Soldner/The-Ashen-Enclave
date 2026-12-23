@@ -198,10 +198,11 @@ command, not the automatic scheduler. Without `--enable-live-workflow`, finaliza
 refuses to run and no rank/announcement/recap changes occur.
 
 Automatic mode checks every five minutes after a 15-minute end-of-window grace
-period. It considers event-bearing Saturdays from the explicit cutover date with
+period. It considers event-bearing scheduled dates from the explicit cutover date with
 at most seven days of catch-up. Older missed windows need a staff finalize command.
-It never makes an empty/offline window an operation. Manual operations outside
-Saturday's two windows are still not supported by finalization.
+It never makes an empty/offline window an operation. Only Saturday main recurs.
+For a single evening use Operations > Operation credit > Schedule fun op (7-10 PM Eastern).
+Enable manual server logging on off days.
 
 Before each LIVE run, it silently reconciles the LOA channel history (up to 1000
 messages including bot acknowledgements) and stored-source deletions. It does not
@@ -329,7 +330,7 @@ Reason: optional
 ```
 
 Supported inclusive ranges include `11/07-11/14`, `11/07/2026 to 11/14/2026`, and
-`2026-11-07 through 2026-11-14`. A single date covers BOTH Saturday sessions.
+`2026-11-07 through 2026-11-14`. A single date covers all sessions scheduled for that date.
 Yearless dates use the original post's Eastern calendar year, stated in the
 acknowledgement. Dates more than 183 days from posting are considered ambiguous
 without a year. Cross-New-Year ranges require explicit years. Invalid dates or

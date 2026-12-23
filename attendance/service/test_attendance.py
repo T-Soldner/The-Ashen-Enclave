@@ -3,6 +3,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+import finalization
 from pathlib import Path
 
 from attendance import UTC, evidence, link, parse_date, report, seconds_in, windows
@@ -43,7 +44,7 @@ class AttendanceTests(unittest.TestCase):
         self.assertEqual(windows(SATURDAY)[0][1].hour, 19)
         self.assertEqual(windows(dt.date(2027, 3, 13))[0][1].hour, 19)
         self.assertEqual(windows(dt.date(2027, 3, 20))[0][1].hour, 18)
-        self.assertEqual(windows(SATURDAY)[1][2].date(), dt.date(2026, 11, 8))
+        self.assertEqual(len(windows(SATURDAY)), 1)
         self.assertEqual(windows(dt.date(2026, 11, 2)), [])
 
     def test_user_date_formats(self):
@@ -56,6 +57,8 @@ class AttendanceTests(unittest.TestCase):
                 parse_date(value)
 
     def test_fun_credit_increases_total_but_not_last_four(self):
+        finalization.initialize(self.db)
+        self.db.execute("INSERT INTO scheduled_fun VALUES ('2026-11-07','admin')")
         for session, base in [('main', '2026-11-07T19:00:00+00:00'), ('fun', '2026-11-08T00:00:00+00:00')]:
             for minute in range(7):
                 self.add(minute, session=session, base=base)
@@ -103,6 +106,9 @@ class AttendanceTests(unittest.TestCase):
             for minute in range(7):
                 self.add(minute, session=label, base=base)
             self.add(6, "END", [], session=label, base=base)
+        self.assertEqual(self.preview()["members"][0]["earned_in_report_range"], 1)
+        finalization.initialize(self.db)
+        self.db.execute("INSERT INTO scheduled_fun VALUES ('2026-11-07','admin')")
         self.assertEqual(self.preview()["members"][0]["earned_in_report_range"], 2)
 
     def test_missing_member_is_review_not_absence(self):

@@ -792,7 +792,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             text = "Posting failed or its result is uncertain. Check bot-spam and local receipts before retrying; reserved alerts are not automatically resent."
         await interaction.followup.send(text[:1950], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-    @staff.command(name="recap", description="Privately preview everyone recorded attending one Saturday operation")
+    @staff.command(name="recap", description="Privately preview everyone recorded attending one scheduled operation")
     @app_commands.checks.has_permissions(administrator=True)
     @app_commands.choices(session=[app_commands.Choice(name="Main operation", value="main"),
                                   app_commands.Choice(name="Fun operation", value="fun")])
@@ -809,7 +809,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     pass
             text = await asyncio.to_thread(store.run, lambda db: absence.recap_preview(db, date, session, display_names=display_names))
         except ValueError:
-            await interaction.followup.send("Choose a Saturday and select Main operation or Fun operation. " + DATE_HELP, ephemeral=True)
+            await interaction.followup.send("Choose a scheduled date and matching operation. " + DATE_HELP, ephemeral=True)
             return
         except Exception:
             await interaction.followup.send("Unable to build recap; ask staff to check the local database.", ephemeral=True)
@@ -876,21 +876,33 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             text = str(error)
         await interaction.followup.send(text, ephemeral=True)
 
-    @staff.command(name="op-credit", description="Set or clear an attendance holiday or double credit")
+    @staff.command(name="op-credit", description="Schedule a one-time fun op or manage holidays and double credit")
     @app_commands.checks.has_permissions(administrator=True)
     @app_commands.choices(
         action=[app_commands.Choice(name=label,value=key) for label,key in (
             ("Mark holiday","mark-holiday"), ("Clear holiday","clear-holiday"),
+            ("Schedule fun op (7-10 PM Eastern)", "schedule-fun"), ("Cancel fun op", "cancel-fun"),
             ("Set double credit","set-double"), ("Clear double credit","clear-double"))],
         session=[app_commands.Choice(name="Main operation",value="main"), app_commands.Choice(name="Fun operation",value="fun")])
     async def op_credit(interaction: discord.Interaction, day: str, action: str, session: str = None):
         authorize(interaction.guild_id,guild_id)
-        if action in {"mark-holiday","clear-holiday"} and session is None:
+        if action in {"schedule-fun","cancel-fun"} and session in {None, "fun"}:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            try:
+                date = parse_date(day)
+                enabled = action == "schedule-fun"
+                await workflow.db(lambda db: finalization.set_fun_schedule(db, date, interaction.user.id, enabled))
+                text = (f"Fun op scheduled for {date} only, 7-10 PM Eastern. Enable manual server logging for off-day ops."
+                        if enabled else f"Canceled the {date} fun op and cleared its double credit.")
+            except ValueError as error:
+                text = str(error)
+            await interaction.followup.send(text, ephemeral=True)
+        elif action in {"mark-holiday","clear-holiday"} and session is None:
             await holiday(interaction,day,action == "mark-holiday")
         elif action in {"set-double","clear-double"} and session in {None,"main","fun"}:
             await double_credit(interaction,day,session or "main",action == "set-double")
         else:
-            await interaction.response.send_message("Choose a valid action. Session applies only to double credit.",ephemeral=True)
+            await interaction.response.send_message("Choose a matching action and session, or leave session blank.",ephemeral=True)
 
     @staff.command(name="finalize", description="LIVE opt-in: finalize a completed op, process promotions and post its recap")
     @app_commands.checks.has_permissions(administrator=True)
