@@ -160,7 +160,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             # Only LOA processing needs message events/content; slash-only mode does not.
             intents = discord.Intents.none()
             intents.guilds = True
-            intents.members = enable_roster_scan
+            intents.members = enable_roster_scan or bool(personnel_dir)
             intents.guild_messages = loa_channel_id is not None
             intents.message_content = loa_channel_id is not None
             super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none())
@@ -209,10 +209,21 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 self.link_task = asyncio.create_task(link_poll())
 
         async def export_personnel(self):
-            from export_specializations import publish_snapshot
+            from export_specializations import publish_snapshot, cache_gear_roles, gear_roles
             failed = False
             while True:
                 try:
+                    await self.wait_until_ready()
+                    guild = self.get_guild(guild_id)
+                    if guild is None:
+                        raise RuntimeError("Personnel guild not available")
+                    if not guild.chunked:
+                        await guild.chunk(cache=True)
+                    roles = {str(m.id):gear_roles({r.id for r in m.roles})
+                             for m in guild.members if not m.bot}
+                    if not roles:
+                        raise RuntimeError("Discord roster unavailable")
+                    await asyncio.to_thread(cache_gear_roles,store.path,guild_id,roles)
                     changed = await asyncio.to_thread(publish_snapshot,store.path,guild_id,personnel_dir)
                     if changed or failed:
                         print("TAE personnel snapshot current.", flush=True)
@@ -293,11 +304,9 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                         for local_day in (day, day - dt.timedelta(days=1)):
                             if max(auto_from, now.date() - dt.timedelta(days=7)) <= local_day <= now.date():
                                 candidates.add(local_day)
-                    from attendance import windows
                     for day in sorted(candidates):
-                        for key, begin, end in windows(day):
-                            if now < end + dt.timedelta(minutes=15):
-                                continue
+                        sessions = await workflow.db(lambda db: finalization.automatic_sessions(db, guild_id, day, now))
+                        for key in sessions:
                             try:
                                 await workflow.run(day, key.split(":")[1])
                             except finalization.ReviewRequired as error:

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, Mock
 
 import applications
 import application_roles
@@ -106,6 +107,27 @@ class AdmissionsTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError,"no longer pending"):
             await self.admissions.approve(DID,"1")
         self.assertEqual(welcomed,[DID])
+
+    async def test_foundling_nickname(self):
+        client = Mock()
+        roles = application_roles.DiscordRoles(None,client,42)
+        for nick, name in [("Nova Rising","Nova Rising"), (None,"A"*32), ("[FD] Nova","[FD] Nova")]:
+            member = Mock(nick=nick,display_name=name,roles=[],edit=AsyncMock())
+            client.get_guild.return_value.fetch_member = AsyncMock(return_value=member)
+            await roles.foundling_nickname(DID)
+            if nick == "[FD] Nova":
+                member.edit.assert_not_awaited()
+            else:
+                self.assertEqual(member.edit.await_args.kwargs["nick"], "[FD] " + name[:27])
+
+    async def test_nickname_failure_still_welcomes(self):
+        self.admissions.nickname = AsyncMock(side_effect=PermissionError)
+        self.admissions.welcome = AsyncMock()
+        with self.assertLogs(application_roles.log,level="ERROR"):
+            result = await self.admissions.approve(DID,"1")
+        self.assertIn("Manage Nicknames",result)
+        self.admissions.welcome.assert_awaited_once_with(DID)
+        self.assertEqual(self.status(),"approved")
 
     async def test_welcome_failure_does_not_undo_approval(self):
         async def welcome(member):

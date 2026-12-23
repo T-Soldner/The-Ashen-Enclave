@@ -1,14 +1,32 @@
 import sqlite3
+import os
 import json
 from pathlib import Path
 import tempfile
 from unittest.mock import patch
 import unittest
 
-from export_specializations import export, publish_snapshot
+from export_specializations import export, publish_snapshot, gear_roles, cache_gear_roles
 
 
 class ExportTests(unittest.TestCase):
+    def test_discord_gear_access(self):
+        from clan_training import CLANS, FREELANCER
+        from promotions import RANKS, PROTECTED_ROLE_IDS
+        from reserve_preview import RESERVE_ROLE
+        roles = {RANKS[2]["role"], CLANS["acklay"]["role"]}
+        self.assertEqual(gear_roles(roles), ("ma","acklay"))
+        self.assertEqual(gear_roles(roles | {FREELANCER}), ("ma",""))
+        self.assertEqual(gear_roles(roles | {CLANS["rook"]["role"]}), ("ma",""))
+        self.assertEqual(gear_roles(roles | {RESERVE_ROLE}), ("fd",""))
+        self.assertEqual(gear_roles(roles | {RANKS[1]["role"]})[0], "fd")
+        self.assertEqual(gear_roles(PROTECTED_ROLE_IDS), ("mv",""))
+        self.assertEqual(gear_roles(set()), ("fd",""))
+        foundling = {RANKS[0]["role"], FREELANCER}
+        self.assertEqual(gear_roles(foundling), ("confirmed_fd",""))
+        self.assertEqual(gear_roles(foundling | {RESERVE_ROLE}), ("fd",""))
+        self.assertEqual(gear_roles(foundling | {RANKS[1]["role"]}), ("fd",""))
+
     def test_exports_only_active_approved_primary_assignments(self):
         with sqlite3.connect(":memory:") as db:
             db.executescript("""
@@ -63,8 +81,45 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publish_snapshot(dbfile,42,directory)
             mapping.write_text("{}")
-            with patch("export_specializations.os.replace",side_effect=PermissionError):
+            first = directory/"personnel-1.txt"
+            with patch("export_specializations.os." + ("rename" if os.name == "nt" else "link"), side_effect=PermissionError):
                 with self.assertRaises(PermissionError):
                     publish_snapshot(dbfile,42,directory)
-            self.assertEqual(out.read_bytes(),original)
+            self.assertFalse(first.exists())
+            with out.open("rb") as reader:
+                self.assertTrue(publish_snapshot(dbfile,42,directory))
+                self.assertEqual(reader.read(),original)
+                self.assertEqual(json.loads(first.read_bytes())[2][1][3], [])
+                self.assertFalse(publish_snapshot(dbfile,42,directory))
+            cache_gear_roles(dbfile,42,{"1":("ma","rook")})
             self.assertTrue(publish_snapshot(dbfile,42,directory))
+            self.assertEqual([row[4] for row in json.loads((directory/"personnel-2.txt").read_bytes())[2]],
+                             [["ma","rook"],["fd",""],["fd",""]])
+            cache_gear_roles(dbfile,42,{})
+            self.assertTrue(publish_snapshot(dbfile,42,directory))
+            self.assertEqual(json.loads((directory/"personnel-3.txt").read_bytes())[2][0][4], ["fd",""])
+            self.assertFalse(first.exists())
+            self.assertFalse(out.exists())
+            unrelated = directory/"personnel-backup.txt"
+            unrelated.write_text("keep")
+            old = directory/"personnel-2.txt"
+            with patch.object(Path,"unlink",autospec=True,side_effect=PermissionError):
+                from export_specializations import prune_snapshots, snapshot_files
+                out.write_bytes(original)
+                prune_snapshots(directory,snapshot_files(directory),3)
+            self.assertTrue(out.exists())
+            self.assertFalse(publish_snapshot(dbfile,42,directory))
+            self.assertFalse(out.exists())
+            self.assertTrue(old.exists())
+            (directory/"personnel-3.txt").rename(directory/"personnel-129.txt")
+            cache_gear_roles(dbfile,42,{"1":("mv","rook")})
+            self.assertTrue(publish_snapshot(dbfile,42,directory))
+            self.assertEqual(set(snapshot_files(directory)), {129,130})
+            for block in (64,128):
+                self.assertEqual((directory/f"tae-block-{block}.txt").read_bytes(), b"")
+            self.assertEqual(unrelated.read_text(),"keep")
+            cache_gear_roles(dbfile,42,{"1":("confirmed_fd",""), "3":("fd","")})
+            self.assertTrue(publish_snapshot(dbfile,42,directory))
+            latest = snapshot_files(directory)[131]
+            self.assertEqual([row[4] for row in json.loads(latest.read_bytes())[2]],
+                             [["fd","",True],["fd",""],["fd",""]])

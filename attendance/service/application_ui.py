@@ -33,7 +33,7 @@ def configure(discord, app_commands, client, store, guild_id, staff, review_chan
     panel_lock = asyncio.Lock()
     role_transport = application_roles.DiscordRoles(discord,client,guild_id)
     admissions = application_roles.Admissions(store,role_transport,enabled=enable_application_roles,
-        onboard=onboard,welcome=role_transport.welcome)
+        onboard=onboard,welcome=role_transport.welcome,nickname=role_transport.foundling_nickname)
 
     def can_review(interaction, source_channel=False):
         return review_authorized(interaction.guild_id,guild_id,interaction.permissions.administrator,

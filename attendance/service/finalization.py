@@ -74,6 +74,24 @@ def set_double_credit(db, day, session, actor_id, enabled=True):
         return db.execute("DELETE FROM double_credit_operations WHERE operation=?", (operation,)).rowcount == 1
 
 
+def automatic_sessions(db, guild_id, day, now):
+    """Only actual operations need Discord preflight. Recheck late evidence next poll."""
+    due = {key for key, _, end in windows(day) if now >= end + dt.timedelta(minutes=15)}
+    if not due:
+        return []
+    # Resume incomplete external work for finalized sessions, never voided training.
+    existing = {key: bool(valid) for key, valid in db.execute("""
+        SELECT f.operation, MAX(c.status != 'void-training')
+        FROM finalized_operations f LEFT JOIN operation_credits c
+          ON c.guild_id=f.guild_id AND c.operation=f.operation
+        WHERE f.guild_id=? AND f.operation IN (?,?) GROUP BY f.operation
+    """, (str(guild_id), f"{day}:main", f"{day}:fun"))}
+    qualified = set()
+    if due - existing.keys():
+        qualified = {op["operation"] for op in report(db, day, day, now)["operations"]}
+    return [key for key, _, _ in windows(day) if key in due and existing.get(key, key in qualified)]
+
+
 def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
     now = now or dt.datetime.now(UTC)
     if session not in ("main", "fun") or day.weekday() != 5:

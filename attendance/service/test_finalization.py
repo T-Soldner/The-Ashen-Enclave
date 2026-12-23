@@ -9,7 +9,7 @@ from attendance import UTC, link, report, windows
 from collector import connect
 from discord_store import Store
 from discord_bot import scheduled_preview_slot
-from finalization import Workflow, finalize, ledger_totals, set_double_credit, set_holiday
+from finalization import Workflow, automatic_sessions, finalize, ledger_totals, set_double_credit, set_holiday
 import promotions
 
 DID = "123456789012345678"
@@ -261,6 +261,29 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.events()
         with self.assertRaises(ValueError):
             self.store.run(lambda db: finalize(db, GUILD, DAY, "main", windows(DAY)[0][2]))
+
+    async def test_auto_skips_empty_holidays_and_picks_up_late_evidence(self):
+        def due(now=NOW):
+            return self.store.run(lambda db: automatic_sessions(db,GUILD,DAY,now))
+        self.assertEqual(due(), [])
+        self.store.run(lambda db: set_holiday(db,DAY,DID))
+        self.assertEqual(due(), [])
+        self.events()
+        self.assertEqual(due(windows(DAY)[0][2]), [])
+        self.assertEqual(due(), [f"{DAY}:main"])
+        self.assertEqual(self.rows("finalized_operations"), [])
+
+    async def test_auto_skips_december_19_void_fun_and_empty_main(self):
+        day = dt.date(2026,12,19)
+        def check(db):
+            with db:
+                db.execute("INSERT INTO finalized_operations VALUES (?,?,?,?,?)",
+                           (str(GUILD),f"{day}:fun",str(NOW),"hash",""))
+                db.execute("INSERT INTO operation_credits VALUES (?,?,?,?,?,?,?)",
+                           (str(GUILD),f"{day}:fun",UID,DID,"Character","void-training",600))
+            return automatic_sessions(db,GUILD,day,dt.datetime(2026,12,21,tzinfo=UTC))
+        self.assertEqual(self.store.run(check), [])
+        self.assertEqual(len(self.rows("finalized_operations")),1)
 
     async def test_empty_window_does_not_finalize(self):
         with self.assertRaises(ValueError):

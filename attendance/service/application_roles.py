@@ -35,10 +35,11 @@ def plan(category,answers):
 
 
 class Admissions:
-    def __init__(self,store,transport,enabled=False,onboard=None,welcome=None):
+    def __init__(self,store,transport,enabled=False,onboard=None,welcome=None,nickname=None):
         self.store,self.transport,self.enabled = store,transport,enabled
         self.onboard = onboard
         self.welcome = welcome
+        self.nickname = nickname
         self.lock = asyncio.Lock()
 
     async def db(self,callback):
@@ -85,6 +86,12 @@ class Admissions:
                 onboarding_result = await self.onboard(application_id,record[0],json.loads(record[2]))
             result = await self.db(lambda db: applications.review(db,actor,application_id,True))
             text = "Accepted: required roles verified and Unassigned removed. " + (onboarding_result or result)
+            if self.nickname and record[1] == applications.CATEGORIES[0]:
+                try:
+                    await self.nickname(record[0])
+                except Exception:
+                    log.exception("Could not confirm nickname for application %s", application_id)
+                    text += " Check the [FD] nickname manually; verify Manage Nicknames and role hierarchy."
             if self.welcome and record[1] == applications.CATEGORIES[0]:
                 try:
                     await self.welcome(record[0])
@@ -115,6 +122,17 @@ class DiscordRoles:
         if member.bot:
             raise ValueError("Bot accounts cannot apply.")
         return {role.id for role in member.roles}
+
+    async def foundling_nickname(self,discord_id):
+        member = await self.guild().fetch_member(int(discord_id))
+        if promotions.is_protected(discord_id, member.display_name, {r.id for r in member.roles}):
+            return
+        name = member.display_name.strip()
+        if name[:4].upper() == "[FD]":
+            name = name[4:].lstrip()
+        target = ("[FD] " + name)[:32].rstrip()
+        if member.nick != target:
+            await member.edit(nick=target, reason="TAE active member application accepted")
 
     async def welcome(self,discord_id):
         channel = await self.client.fetch_channel(promotions.ANNOUNCEMENTS_CHANNEL)

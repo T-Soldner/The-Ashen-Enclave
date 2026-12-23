@@ -9,7 +9,36 @@ from pathlib import Path
 import re
 import sqlite3
 
-from clan_training import PILOTS, SPECIALIZATIONS
+from clan_training import CLANS, PILOTS, SPECIALIZATIONS, FREELANCER
+
+
+def gear_roles(roles):
+    from promotions import RANKS, PROTECTED_ROLE_IDS
+    from reserve_preview import RESERVE_ROLE
+    ranks = [r["prefix"].lower() for r in RANKS if r["role"] in roles]
+    if RESERVE_ROLE in roles:
+        return "fd", ""
+    rank = "mv" if roles & PROTECTED_ROLE_IDS else ranks[0] if len(ranks) == 1 else "fd"
+    # Old cache entries also used fd for unknown ranks. Only a fresh, explicit
+    # Foundling role may authorize replacing the player's complete loadout.
+    if rank == "fd" and ranks == ["fd"]:
+        rank = "confirmed_fd"
+    clans = [key for key, clan in CLANS.items() if clan["role"] in roles]
+    return rank, clans[0] if len(clans) == 1 and FREELANCER not in roles else ""
+
+
+def cache_gear_roles(database, guild, members):
+    # The standalone mod updater reads the last Discord snapshot without a bot token.
+    with closing(sqlite3.connect(database.resolve().as_uri()+"?mode=rw",uri=True)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS gear_roles (
+            guild TEXT, member TEXT, rank TEXT, clan TEXT, PRIMARY KEY(guild,member))""")
+        guild = str(guild)
+        current = {m:(r,c) for m,r,c in db.execute(
+            "SELECT member,rank,clan FROM gear_roles WHERE guild=?", (guild,))}
+        if current != members:
+            db.execute("DELETE FROM gear_roles WHERE guild=?", (guild,))
+            db.executemany("INSERT INTO gear_roles VALUES (?,?,?,?)",
+                           [(guild,member,*access) for member,access in members.items()])
 
 
 def normalized(raw):
@@ -80,17 +109,56 @@ def read_wearables(path):
     return data
 
 
+def snapshot_files(directory):
+    files = {}
+    for path in directory.glob("personnel*.txt"):
+        match = re.fullmatch(r"personnel(?:-([1-9][0-9]*))?\.txt", path.name)
+        if match and path.is_file() and not path.is_symlink():
+            files[int(match[1] or 0)] = path
+    return files
+
+
+def prune_snapshots(directory, files, generation):
+    # Empty checkpoints let SQF locate the newest block after a mission restart.
+    # Publish them before deleting any links in the old consecutive sequence.
+    for block in range(64, generation + 1, 64):
+        marker = directory / f"tae-block-{block}.txt"
+        if not marker.exists():
+            marker.touch(exist_ok=False)
+    for number in sorted(files, reverse=True)[2:]:
+        try:
+            files[number].unlink(missing_ok=True)
+        except PermissionError:
+            # Arma can retain handles until shutdown. Retry even on idle polls.
+            continue
+
+
 def publish_snapshot(database, guild, directory):
-    """Write data, never executable SQF. Replace only complete changed snapshots."""
-    destination = directory / "personnel.txt"
+    """Publish complete, immutable snapshots; Arma can hold old files open."""
+    files = snapshot_files(directory)
+    generation = max(files, default=0)
+    current = files.get(generation, directory / "personnel.txt")
     mapping = database.with_name("join_wearables.json")
     wearables = read_wearables(mapping) if mapping.exists() else None
     with closing(sqlite3.connect(database.resolve().as_uri()+"?mode=ro",uri=True)) as db:
+        db.execute("BEGIN")
         rows = personnel(db,guild,wearables)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='gear_roles'").fetchone():
+            access = {uid:(["fd",clan,True] if rank == "confirmed_fd" else [rank,clan])
+                      for uid,rank,clan in db.execute("""
+                SELECT m.steam_id,g.rank,g.clan FROM members m
+                JOIN gear_roles g ON g.member=m.discord_id WHERE g.guild=? AND m.active=1
+            """,(str(guild),))}
+            for row in rows:
+                row.append(access.get(row[0],["fd",""]))
     payload = json.dumps(["TAE1",len(rows),rows,"END"],separators=(",",":")).encode("ascii")
     directory.mkdir(parents=True,exist_ok=True)
-    if destination.exists() and destination.read_bytes() == payload:
+    if files and current.read_bytes() == payload:
+        prune_snapshots(directory, files, generation)
         return False
+    if files:
+        generation += 1
+    destination = directory / f"personnel-{generation}.txt" if files else current
     with tempfile.NamedTemporaryFile(dir=directory,delete=False) as out:
         temp = Path(out.name)
         try:
@@ -102,9 +170,15 @@ def publish_snapshot(database, guild, directory):
             temp.unlink(missing_ok=True)
             raise
     try:
-        os.replace(temp,destination)
+        # Never replace a concurrent publisher's generation.
+        if os.name == "nt":
+            os.rename(temp, destination)
+        else:
+            os.link(temp, destination)
     finally:
         temp.unlink(missing_ok=True)
+    files[generation] = destination
+    prune_snapshots(directory, files, generation)
     return True
 
 
