@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6.11 - December 23, 2026
+
+- Raised the specialization budget to 10 points. Standard Equipment replaces Rifleman and remains free. Certifications are still required.
+- Updated costs: Grenadier 4, Sniper 6, AT/AA and Lancer 7, Pilot and CSW 8.
+- Added Tech (4 points) with engineer permissions, the Fusion Cutter, Buckler Shield, 20 m sonar, guided and unguided wrist rockets, and Super and Stim Darts.
+- Renamed SUAS to Droidsmith and added the DSH-1 Probe Droid and three MSE-6 variants. See the Quartermaster guide for explosive drone requirements.
+- Fixed an issue where firing heavy weapons could interrupt jetpack flight.
+
 ## 1.3.6.10 - December 23, 2026
 
 - Updated the red markings on Fade's War Chief armor and bracers.
