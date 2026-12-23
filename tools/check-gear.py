@@ -140,7 +140,7 @@ def main():
                 errors.append(f"Wearable refers to missing gear: {name}")
 
     arsenal = (root / "TAEObjects/functions/fn_getArsenalItems.sqf").read_text(encoding="utf-8-sig")
-    for name in ("tae_samantha_helmet", "tae_rook_niteowl_armor", "tae_keira_armor"):
+    for name in ("tae_samantha_armor", "tae_samantha_helmet", "tae_rook_niteowl_armor", "tae_keira_armor"):
         if f'"{name}"' not in arsenal:
             errors.append(f"New PR gear missing from restricted arsenal: {name}")
 

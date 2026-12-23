@@ -853,8 +853,8 @@ class CfgVehicles {
 					statement = "[_player,'tae_fade_armor','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
 				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnSamanthaArmor, "Put On Samantha Kell's Armor")
-					condition = "[_player,'tae_karr_armor_niteowl_ma'] call TAE_fnc_canUseGear && {[_player,'tae_samantha_helmet'] call TAE_fnc_canUseGear}";
-                    statement = "[_player,'tae_karr_armor_niteowl_ma','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
+					condition = "[_player,'tae_samantha_armor'] call TAE_fnc_canUseGear && {[_player,'tae_samantha_helmet'] call TAE_fnc_canUseGear}";
+                    statement = "[_player,'tae_samantha_armor','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
 		};

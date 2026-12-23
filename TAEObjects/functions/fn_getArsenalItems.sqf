@@ -557,6 +557,7 @@
 	"tae_bingo_helmet",
 	"tae_nox_helmet",
 	"tae_trimm_helmet",
+	"tae_samantha_armor",
 	"tae_samantha_helmet",
 	"tae_nova_helmet",
 	"tae_hades_helmet",

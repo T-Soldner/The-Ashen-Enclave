@@ -24,6 +24,7 @@ class CfgPatches {
 			"tae_acklay_niteowl_armor",
 			"tae_stasik_armor",
 			"tae_edonn_armor",
+			"tae_samantha_armor",
 			"tae_nox_armor",
 			"tae_jimothy_armor",
 			"tae_frenk_armor",
@@ -95,7 +96,8 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Trimm", "Fade" };
+				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Trimm", "Fade", "Samantha" };
+				class Samantha { label = "Samantha"; };
 				class Juno { label = "Juno"; };
 				class Galaxy { label = "Galaxy"; };
 				class Hondo {
@@ -287,6 +289,10 @@ class XtdGearInfos {
 		class tae_nox_armor {
 			model	= "TAE_freelancer_vests";
 			owner	= "Nox";
+		};
+		class tae_samantha_armor {
+			model = "TAE_freelancer_vests";
+			owner = "Samantha";
 		};
 		class tae_edonn_armor {
 			model	= "TAE_freelancer_vests";
@@ -678,7 +684,7 @@ class CfgWeapons {
 		scope = 2;
 		scopeArsenal = 2;
 		scopeCurator = 2;
-		author = "Jimbo";
+		author = "Jimbo and Edonn";
 		displayName = "Fade's Armor";
 		hiddenSelections[] = {"camo1","camo2"};
 		hiddenSelectionsTextures[] = {
@@ -1192,6 +1198,25 @@ class CfgWeapons {
 			hiddenSelectionsTextures[] = {
 				"TAEGear\data\Shen\ARB_Armor_Shen_co.paa",
 				"TAEGear\data\Shen\ARB_Brace_Shen_co.paa"
+			};
+		};
+	};
+	class tae_samantha_armor : tae_nite_owl_armor {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Edonn";
+		displayName = "Samantha's Nite Owl Armor";
+		hiddenSelections[] = {"camo1","camo2"};
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Samantha\NITE_Armor_Samantha_co.paa",
+			"TAEGear\data\Samantha\NITE_Brace_Samantha_co.paa"
+		};
+		class ItemInfo : ItemInfo {
+			hiddenSelections[] = {"camo1","camo2"};
+			hiddenSelectionsTextures[] = {
+				"TAEGear\data\Samantha\NITE_Armor_Samantha_co.paa",
+				"TAEGear\data\Samantha\NITE_Brace_Samantha_co.paa"
 			};
 		};
 	};
