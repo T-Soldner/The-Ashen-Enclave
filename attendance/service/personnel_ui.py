@@ -13,6 +13,23 @@ TRAINING_CHOICES = {key: (name,cost) for key,(name,cost,_) in policy.SPECIALIZAT
 TRAINING_CHOICES["pilot"] = ("Pilot", policy.SPECIALIZATIONS["dropship"][1])
 
 
+def training_about_text():
+    tiers = {}
+    for name, cost in TRAINING_CHOICES.values():
+        tiers.setdefault(cost, []).append(name)
+    costs = "\n".join(f"- **{cost} points:** {', '.join(tiers[cost])}" for cost in sorted(tiers))
+    return (
+        "Everyone has **Standard Equipment** for free. You don't need to select it. "
+        "Training earns certifications, and you can hold more than you use at once. "
+        "At the specialization Gonk, choose certified specializations totaling **10 points or less**.\n\n"
+        f"{costs}\n\n"
+        "For example, Rising Phoenix (4), Tech (4) and Communications (2) use all 10 points. "
+        "AT/AA (7) leaves only 3 points, so you can't pair it with either jetpack specialization.\n\n"
+        "Use **`/tae status`** to check your certifications and recorded primaries. "
+        f"Reach out to <@&{policy.ADVISOR}> to arrange training."
+    )
+
+
 def member_training_summary(record):
     if record is None:
         return "No training record is on file for you yet."

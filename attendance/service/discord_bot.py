@@ -1179,13 +1179,21 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             view = discord.ui.View(timeout=300)
             button = discord.ui.Button(label="Open editor",style=discord.ButtonStyle.primary)
 
-            async def open_editor(click):
+            async def open_editor(click, template=False):
                 if click.guild_id != guild_id or click.user.id != interaction.user.id or not click.permissions.administrator:
                     return await click.response.send_message("Administrator permission required.",ephemeral=True)
-                await click.response.send_modal(AboutUsEditor(message,heading,body.lstrip("\n"),separator))
+                draft = personnel_ui.training_about_text() if template else body.lstrip("\n")
+                await click.response.send_modal(AboutUsEditor(message,heading,draft,separator))
 
             button.callback = open_editor
             view.add_item(button)
+            if heading == "Training & Specializations":
+                async def preview_training(click):
+                    await open_editor(click, template=True)
+
+                preview = discord.ui.Button(label="Preview current point system")
+                preview.callback = preview_training
+                view.add_item(preview)
             await interaction.response.send_message(f"Edit **{heading}** in {channel.mention}.",view=view,ephemeral=True)
             return
         if not confirm:
@@ -1210,12 +1218,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             "To start a clan, bring **six players**, a Star Wars-friendly name, and a logo or crest to an Enclave Elder. "
             "Once formed, a clan must maintain **at least four active players**. Standard clans cap at **eight members**; "
             "Shyyyo Flight caps at **four**. Clans can request a shared armor style and color palette.",
-            "**Training & Specializations**\n"
-            "Everyone starts with **Standard Equipment (0 points)**. Training earns certifications. You can hold more certifications "
-            "than you have active at once. At the in-game specialization Gonk, switch among your trained specializations "
-            "as long as your active picks total **10 points or less**.\n\n"
-            "Use **`/tae status`** to check your certifications and recorded primaries. "
-            f"Reach out to <@&{personnel_policy.ADVISOR}> to arrange training.",
+            "**Training & Specializations**\n" + personnel_ui.training_about_text(),
         )
         sent = 0
         try:
