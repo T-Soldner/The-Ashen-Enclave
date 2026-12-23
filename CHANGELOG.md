@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6.12 - December 23, 2026
+
+- Fixed an issue that prevented the Specialization Arsenal from opening through the ACE interaction menu.
+
 ## 1.3.6.11 - December 23, 2026
 
 - Raised the specialization budget to 10 points. Standard Equipment replaces Rifleman and remains free. Certifications are still required.
