@@ -1,7 +1,7 @@
 params ["_unit", "_gonk"];
 private _parent = findDisplay 46;
 if (isNull _parent || {_unit != player}) exitWith {};
-if (isNil {_unit getVariable "TAE_trainedSpecializations"}) exitWith {hintSilent "Specializations are not available yet."};
+if (isNil {_unit getVariable "TAE_trainedSpecializations"}) exitWith {hintSilent "Waiting for server personnel data."};
 private _trained = _unit getVariable ["TAE_trainedSpecializations", []];
 private _active = _unit getVariable ["TAE_assignedSpecializations", []];
 private _display = _parent createDisplay "RscDisplayEmpty";
@@ -22,7 +22,8 @@ private _back = ["RscText", 0, 0, 1, 1] call _create;
 _back ctrlSetBackgroundColor [0.06, 0.07, 0.08, 0.98];
 ["RscText", 0.04, 0.025, 0.64, 0.10, "Specializations"] call _create;
 private _counter = ["RscText", 0.70, 0.025, 0.27, 0.10] call _create;
-["RscText", 0.04, 0.13, 0.92, 0.07, "Rifleman (default)"] call _create;
+private _status = _unit getVariable ["TAE_personnelStatus", "Personnel record loaded"];
+["RscText", 0.04, 0.13, 0.92, 0.07, "Rifleman (default) | " + _status] call _create;
 private _rows = [];
 {
 	_x params ["_key", "_name", "_cost"];
@@ -42,7 +43,7 @@ private _rows = [];
 } forEach (call TAE_fnc_specializationCatalog);
 private _cancel = ["RscButton", 0.53, 0.89, 0.20, 0.075, "Cancel"] call _create;
 private _apply = ["RscButton", 0.76, 0.89, 0.20, 0.075, "Apply"] call _create;
-_apply ctrlSetTooltip "Changing specializations removes your primary weapon and backpack and empties your uniform and vest.";
+_apply ctrlSetTooltip "Changing specializations removes your primary weapon, launcher and backpack and empties your uniform and vest.";
 _display setVariable ["TAE_specializationControls", [_rows, _counter, _apply]];
 private _refresh = {
 	params ["_display"];

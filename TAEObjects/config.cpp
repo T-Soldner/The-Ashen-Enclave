@@ -164,6 +164,10 @@ class CfgFunctions {
 			class getSpecializationArsenalItems {};
 			class openSpecializationArsenal {};
 			class initSpecializations { postInit = 1; };
+			class installPersonnel {};
+			class loadLegacyPersonnel {};
+			class deliverPersonnel {};
+			class personnelSummary {};
 			class initJetpackRocketDefault { postInit = 1; };
 			class showSpecializations {};
 			class selectSpecializations {};
@@ -451,7 +455,7 @@ class CfgVehicles {
 	class TAE_Specialization_Gonk_Droid: 3as_GNK {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "Trait Gonk Droid";
+		displayName = "Trait Gonk Droid (Unrestricted)";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -500,7 +504,7 @@ class CfgVehicles {
 	class TAE_Specialization_Service_Gonk_Droid: 3as_GNK {
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "Specialization Gonk Droid";
+		displayName = "Specialization Gonk Droid (Certified)";
 		author = "Edonn";
 		editorCategory = "TAE_EdCat_HouseKarr";
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_ArsenalServices";
@@ -514,6 +518,14 @@ class CfgVehicles {
 				onlyForPlayer = 1;
 				condition = "alive player";
 				statement = "[player, this] call TAE_fnc_showSpecializations";
+			};
+			class TAE_InspectSpecializations {
+				displayName = "View My Personnel Record";
+				position = "";
+				radius = 4;
+				onlyForPlayer = 1;
+				condition = "alive player";
+				statement = "[player] call TAE_fnc_personnelSummary";
 			};
 		};
 	};
@@ -796,7 +808,7 @@ class CfgVehicles {
 					statement = "if (local _player) then {removeHeadgear _player; _player addHeadgear 'tae_shogun_helmet'};";
 				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnFadeArmor, "Put On Fade's Armor")
-					statement = "[_player,'tae_karr_armor_medium_ma','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
+					statement = "[_player,'tae_fade_armor','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
 				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnSamanthaArmor, "Put On Samantha Kell's Armor")
                     statement = "[_player,'tae_karr_armor_niteowl_ma','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";

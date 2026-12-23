@@ -605,6 +605,7 @@
 	"tae_trimm_armor",
 	"tae_galaxy_armor",
 	"tae_juno_armor",
+	"tae_fade_armor",
 	"tae_juno_helmet",
 	"tae_juno_rangefinder",
 	"tae_rook_armor",

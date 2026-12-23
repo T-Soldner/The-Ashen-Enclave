@@ -1,70 +1,36 @@
 if (isServer) then {
-	private _catalog = call TAE_fnc_specializationCatalog;
-	private _assignments = createHashMap;
-	{
-		if (_x isEqualType [] && {count _x == 2}) then {
-			_x params ["_uid", "_keys"];
-			if (_uid isEqualType "" && {_keys isEqualType []}) then {
-				private _valid = _keys arrayIntersect (_catalog apply {_x select 0});
-				private _points = 0;
-				{if ((_x select 0) in _valid) then {_points = _points + (_x select 2)}} forEach _catalog;
-				if (_points <= 9) then {_assignments set [_uid, _valid]};
-			};
-		};
-	} forEach getArray (configFile >> "CfgTAESpecializations" >> "assignments");
-	private _certifications = +_assignments;
-	{
-		if (_x isEqualType [] && {count _x == 2}) then {
-			_x params ["_uid", "_keys"];
-			if (_uid isEqualType "" && {_keys isEqualType []}) then {
-				_certifications set [_uid, _keys arrayIntersect (_catalog apply {_x select 0})];
-			};
-		};
-	} forEach getArray (configFile >> "CfgTAESpecializations" >> "certifications");
-	TAE_specializationAssignments = _assignments;
-	TAE_specializationCertifications = _certifications;
-	private _wearables = createHashMap;
-	{
-		if (_x isEqualTypeParams ["", "", "", ""]) then {
-			_x params ["_uid", "_uniform", "_vest", "_helmet"];
-			if (_uid != "" && {[_uniform, _vest, _helmet] findIf {
-				_x != "" && {!isClass (configFile >> "CfgWeapons" >> _x)}
-			} < 0}) then {
-				_wearables set [_uid, [_uniform, _vest, _helmet]];
-			};
-		};
-	} forEach getArray (configFile >> "CfgTAEJoinWearables" >> "assignments");
-	[{
-		(_this select 0) params ["_wearables"];
-		{
-			private _uid = getPlayerUID _x;
-			if (_uid != "") then {
-				private _keys = TAE_specializationAssignments getOrDefault [_uid, []];
-				if !((_x getVariable ["TAE_assignedSpecializations", 0]) isEqualTo _keys) then {
-					_x setVariable ["TAE_assignedSpecializations", _keys, true];
-				};
-				private _trained = TAE_specializationCertifications getOrDefault [_uid, []];
-				private _owner = owner _x;
-				private _preset = _wearables getOrDefault [_uid, []];
-				if !((_x getVariable ["TAE_joinWearableDelivery", []]) isEqualTo [_owner, _preset]) then {
-					_x setVariable ["TAE_joinWearableDelivery", [_owner, _preset]];
-					if (_owner == 2) then {
-						_x setVariable ["TAE_joinWearablePreset", _preset];
-					} else {
-						_x setVariable ["TAE_joinWearablePreset", _preset, _owner];
-					};
-				};
-				if !((_x getVariable ["TAE_specializationDelivery", []]) isEqualTo [_owner, _trained]) then {
-					_x setVariable ["TAE_specializationDelivery", [_owner, _trained]];
-					if (_owner == 2) then {
-						_x setVariable ["TAE_trainedSpecializations", _trained];
-					} else {
-						_x setVariable ["TAE_trainedSpecializations", _trained, _owner];
-					};
-				};
-			};
-		} forEach allPlayers;
-	}, 2, [_wearables]] call CBA_fnc_addPerFrameHandler;
+    TAE_specializationAssignments = createHashMap;
+    TAE_specializationCertifications = createHashMap;
+    TAE_personnelDefaults = createHashMap;
+    TAE_personnelWearables = createHashMap;
+    TAE_personnelStatus = "Waiting for personnel data";
+    if (isClass (configFile >> "CfgPatches" >> "TAEPersonnel")) then {
+        call TAEPersonnel_fnc_refresh;
+        [{
+            call TAEPersonnel_fnc_refresh;
+            {[_x] call TAE_fnc_deliverPersonnel} forEach allPlayers;
+        },30] call CBA_fnc_addPerFrameHandler;
+    } else {
+        call TAE_fnc_loadLegacyPersonnel;
+    };
+    {[_x] call TAE_fnc_deliverPersonnel} forEach allPlayers;
+    addMissionEventHandler ["EntityRespawned", {
+        params ["_new"];
+        if (_new isKindOf "CAManBase") then {
+            [{_this call TAE_fnc_deliverPersonnel},[_new]] call CBA_fnc_execNextFrame;
+        };
+    }];
+    addMissionEventHandler ["PlayerConnected", {
+        params ["","_uid"];
+        if (_uid != "") then {
+            [{params ["_uid"]; (allPlayers findIf {getPlayerUID _x == _uid}) >= 0},{
+                params ["_uid"];
+                {if (getPlayerUID _x == _uid) exitWith {[_x] call TAE_fnc_deliverPersonnel}} forEach allPlayers;
+            },[_uid],60] call CBA_fnc_waitUntilAndExecute;
+        };
+    }];
+    // Repair missed locality changes and long lobby waits within the wearable startup window.
+    [{{[_x] call TAE_fnc_deliverPersonnel} forEach allPlayers},12] call CBA_fnc_addPerFrameHandler;
 };
 
 if (hasInterface) then {

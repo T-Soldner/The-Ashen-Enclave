@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6.5 - December 22, 2026
+
+- Added Fade's custom armor to the arsenal and his wearable preset. Textures by Jimbo.
+- Centurios jetpacks now block takeoff and midair restarts while carrying a backpack on your chest. A weight warning explains why.
+- Added View My Personnel Record to the Specialization Gonk. Check your active and trained certifications and remaining points.
+- Renamed the two Gonks so mission makers can distinguish the certified Specialization Gonk from the unrestricted Trait Gonk.
+- On supported servers, certification changes now sync during missions, and joining players receive their latest armor preset without a server restart.
+
 ## 1.3.6.4 - December 17, 2026
 
 - Switching active certifications at the Specialization Gonk now removes equipped
