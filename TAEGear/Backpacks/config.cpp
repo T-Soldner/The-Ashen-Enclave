@@ -55,6 +55,7 @@ class CfgFunctions {
 			class initCenturiosFuelCan { postInit = 1; };
 			class initCenturiosFuelHud { postInit = 1; };
 			class initCenturiosChestpackLimit { postInit = 1; };
+			class initCenturiosHwfCompat { postInit = 1; };
 			class initAlternativeRunLimit { postInit = 1; };
 		};
 	};
