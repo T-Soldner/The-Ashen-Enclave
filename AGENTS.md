@@ -32,9 +32,14 @@
 - After changing files that ship in a PBO, check whether Arma 3 is running.
   If it is closed, rebuild and sign only the affected PBOs and install them
   with their matching signatures in the local mod's Addons folder:
-  `D:\SteamLibrary\steamapps\common\Arma 3\@The Ashen Enclave\Addons`.
+  `C:\Program Files (x86)\Steam\steamapps\common\Arma 3\@The Ashen Enclave\Addons`.
   If the game is running, leave the installed files alone and report what
   needs rebuilding. Do not automatically publish to Workshop or the server.
+- The launcher alone does not count as a running game. Recheck the game
+  process before installing. Use AddonBuilder and DSSignFile directly from
+  `D:\SteamLibrary\steamapps\common\Arma 3 Tools` with the repo's
+  `TAE_build_include.lst`, the addon name as prefix, and the AshenEnclave
+  signing key. Verify the installed PBO and signature against the staged pair.
 
 # Patch and Release Notes
 
