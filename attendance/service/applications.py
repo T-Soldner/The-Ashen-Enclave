@@ -131,4 +131,4 @@ def review(db, actor, application_id, accept, reason=None):
                 db.execute("INSERT OR REPLACE INTO link_requests VALUES (?,?,?,'pending')", (entry[0],steam,dt.datetime.now(UTC).isoformat()))
                 queued = True
     return "Application decision saved. No nickname, roster entry or attendance credit was assigned." + (
-        " Steam ID queued in /tae-admin pending; verify and approve it there with the correct counting date/baseline." if queued else "")
+        " Steam ID queued in /tae-maintenance dashboard > Account links and Sheets > Links Pending; verify and approve it there with the correct counting date/baseline." if queued else "")

@@ -96,7 +96,7 @@ def finalize(db, guild_id, day, session, now=None, reviewed_evidence=False):
             ids = ", ".join(row[0] for row in pending[:10])
             more = " (more on page 2)" if len(pending) > 10 else ""
             raise ReviewRequired(f"Resolve relevant pending LOAs before finalization. "
-                                 f"Blocking message IDs: {ids}{more}. Run /tae-maintenance loa-list "
+                                 f"Blocking message IDs: {ids}{more}. Run /tae-admin dashboard > Leave of absence > LOA List "
                                  f"day:{day.isoformat()} to inspect them.")
         issue = coverage_issue(db, begin, end)
         warnings = operation["warnings"]
@@ -297,7 +297,7 @@ class Workflow:
                     if outcome not in ("protected", "unchanged", "applied", "inactive"):
                         problems.append((discord_id, outcome))
                 except Exception:
-                    problems.append((discord_id, "Discord promotion or announcement could not be verified. Check /tae-maintenance workflow-status before retrying."))
+                    problems.append((discord_id, "Discord promotion or announcement could not be verified. Check /tae-maintenance dashboard > Diagnostics > Workflow Status before retrying."))
             applied = await self.db(lambda db: db.execute("SELECT discord_id,plan_json FROM promotion_jobs WHERE guild_id=? AND operation=? AND state='applied'", (self.guild_id, operation)).fetchall())
             names = dict(rows)
             # Display current Discord names without rewriting immutable attendance evidence.

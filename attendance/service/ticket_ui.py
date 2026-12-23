@@ -69,7 +69,6 @@ async def transcript(channel, limit, *, with_cursor=False):
 
 
 def configure(discord, app_commands, client, guild_id):
-    guild_ref = discord.Object(id=guild_id)
     lock = asyncio.Lock()
     no_mentions = discord.AllowedMentions.none()
 
@@ -260,5 +259,4 @@ def configure(discord, app_commands, client, guild_id):
         await interaction.channel.send("Open a private complaint or suggestion.", view=OpenView(), allowed_mentions=no_mentions)
         await interaction.followup.send("Ticket panel posted.", ephemeral=True)
 
-    client.tree.add_command(panel, guild=guild_ref)
-    return OpenView, CloseView
+    return OpenView, CloseView, panel

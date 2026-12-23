@@ -20,6 +20,7 @@ from discord_transport import Transport
 import applications
 import application_ui
 import ticket_ui
+import staff_dashboard
 import sheets_sync
 import membership
 import onboarding
@@ -78,49 +79,30 @@ def arrange_commands(app_commands, public, staff):
     return maintenance
 
 
-def command_help(public, staff, administrator=False, roles=(), maintenance=None, staff_only=False):
-    """Use registered descriptions so the private guide follows the actual commands."""
+def command_help(public, staff, administrator=False, roles=(), maintenance=None):
+    """Show only registered shortcuts and dashboards available to this member."""
     roles = set(roles)
     trainer = personnel_policy.trainer_allowed(administrator, roles)
-    leader = administrator or personnel_policy.LEADER in roles
-    recruiter = administrator or 1477486340101902517 in roles
-    lines = ["TAE command guide", "Only you can see this guide. Staff commands still enforce their normal permissions."]
+    lines = ["TAE command guide", "Only you can see this guide."]
 
-    def add(command, prefix):
-        lines.append(f"`/{prefix} {command.name}` - {command.description}")
+    def add(group, visible):
+        for command in group.commands:
+            if administrator or command.name in visible:
+                for child in getattr(command,"commands",None) or [command]:
+                    prefix = group.name if child is command else group.name + " " + command.name
+                    lines.append(f"`/{prefix} {child.name}` - {child.description}")
 
-    if not staff_only:
-        for command in public.commands:
-            add(command, "tae")
-    if trainer or recruiter:
+    add(public,{c.name for c in public.commands})
+    if trainer:
         lines.append("Staff commands")
-        if administrator:
-            lines.append("If the automatic link queue is enabled, use its staff-channel Review and Approve buttons for routine linking and tracker updates.")
-        for command in staff.commands:
-            if command.name == "training" and trainer:
-                for child in command.commands:
-                    add(child, "tae-admin training")
-            elif administrator or command.name == "help":
-                add(command, "tae-admin")
+        add(staff,{"dashboard","training"})
     if maintenance is not None:
-        recovery = []
-        for command in maintenance.commands:
-            allowed = (administrator or command.name in {"clan-review", "clan-pending"} and leader
-                       or command.name == "roster-sync" and trainer
-                       or command.name in {"setup-recovery", "application-role-check"} and recruiter)
-            if allowed:
-                recovery.append(command)
-        if recovery:
+        visible = {"roster-sync"} if trainer else set()
+        if personnel_policy.LEADER in roles or staff_dashboard.RECRUITER in roles:
+            visible.add("dashboard")
+        if administrator or visible:
             lines.append("Setup & Recovery: routine approvals use buttons.")
-        for command in recovery:
-            children = getattr(command, "commands", None)
-            if children:
-                for child in children:
-                    if command.name == "setup-recovery" and not administrator and child.name != "application-review":
-                        continue
-                    add(child, f"tae-maintenance {command.name}")
-            else:
-                add(command, "tae-maintenance")
+            add(maintenance,visible)
     page = ""
     pages = []
     for line in lines:
@@ -170,7 +152,7 @@ def scheduled_preview_slot(now):
     return None
 
 
-def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bot_spam_channel_id=None, allow_absence_posts=False, protected_rank_role_ids=(), enable_live_workflow=False, auto_from=None, sheets_credentials=None, enable_sheet_writes=False, applications_review_channel_id=None, enable_application_roles=False, enable_roster_scan=False, enable_auto_onboarding=False, enable_clan_training=False, enable_link_queue=False, enable_scheduled_recap=False, operation_planning_channel_id=None, enable_reserve=False):
+def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bot_spam_channel_id=None, allow_absence_posts=False, protected_rank_role_ids=(), enable_live_workflow=False, auto_from=None, sheets_credentials=None, enable_sheet_writes=False, applications_review_channel_id=None, enable_application_roles=False, enable_roster_scan=False, enable_auto_onboarding=False, enable_clan_training=False, enable_link_queue=False, enable_scheduled_recap=False, operation_planning_channel_id=None, enable_reserve=False, personnel_dir=None):
     guild = discord.Object(id=guild_id)
 
     class Client(discord.Client):
@@ -185,6 +167,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             self.tree = app_commands.CommandTree(self)
             self.loa_lock = asyncio.Lock()
             self.automatic_task = None
+            self.personnel_task = None
             self.preview_task = None
             self.link_task = None
 
@@ -215,6 +198,8 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     raise ValueError("Operation-planning channel must be a text channel in the configured server.")
                 transport.channels["planning"] = channel
             await self.tree.sync(guild=guild)
+            if personnel_dir:
+                self.personnel_task = asyncio.create_task(self.export_personnel())
             print("Attendance commands registered for the configured server. " + ("LIVE workflow enabled." if enable_live_workflow else "PREVIEW mode."), flush=True)
             if enable_live_workflow and auto_from:
                 self.automatic_task = asyncio.create_task(self.automatic_operations())
@@ -222,6 +207,21 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     self.preview_task = asyncio.create_task(self.automatic_previews())
             if enable_link_queue:
                 self.link_task = asyncio.create_task(link_poll())
+
+        async def export_personnel(self):
+            from export_specializations import publish_snapshot
+            failed = False
+            while True:
+                try:
+                    changed = await asyncio.to_thread(publish_snapshot,store.path,guild_id,personnel_dir)
+                    if changed or failed:
+                        print("TAE personnel snapshot current.", flush=True)
+                    failed = False
+                except Exception as error:
+                    if not failed:
+                        print(f"Personnel export failed ({type(error).__name__}); keeping last snapshot. Check mapping, database and output permissions.",flush=True)
+                    failed = True
+                await asyncio.sleep(30)
 
         async def on_raw_member_remove(self, payload):
             if not enable_roster_scan or not bot_spam_channel_id or payload.guild_id != guild_id:
@@ -257,7 +257,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     await self.link_task
                 except asyncio.CancelledError:
                     pass
-            for task in (self.automatic_task, self.preview_task):
+            for task in (self.automatic_task, self.preview_task, self.personnel_task):
                 if task:
                     task.cancel()
                     try:
@@ -304,8 +304,8 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                                 session_label = "Main operation" if key.endswith(":main") else "Fun operation"
                                 await workflow.send_once("recap", f"{key}:held",
                                     f"{key} needs staff review: {error} No attendance credits awarded yet. "
-                                    f"Run /tae-maintenance recap with day: {day} and session: {session_label}. "
-                                    "For pending LOAs, run /tae-maintenance loa-list.")
+                                    f"Run /tae-admin dashboard > Operations > Recap with day: {day} and session: {session_label}. "
+                                    "For pending LOAs, run /tae-admin dashboard > Leave of absence > LOA List.")
                             except Exception:
                                 if key not in reported:
                                     print(f"Automatic finalization held for {key}; use workflow-status/preview and resolve evidence, LOAs or permissions.", flush=True)
@@ -452,8 +452,6 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
         assignment_ids = {personnel_policy.FREELANCER, personnel_policy.LEADER, personnel_policy.SECOND,
                           *(clan["role"] for clan in personnel_policy.CLANS.values())}
 
-        reserve_group = app_commands.Group(name="reserve", description="Manage your Reserve status")
-        public.add_command(reserve_group)
 
         async def reserve_notice(member, message):
             name = discord.utils.escape_markdown(member.display_name)
@@ -569,17 +567,19 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 except Exception as error:
                     print(f"Automatic Reserve held for {uid}: {type(error).__name__}; check roles and attendance.", flush=True)
 
-        @reserve_group.command(name="enter", description="Move yourself into Reserve immediately")
-        async def reserve_enter(interaction: discord.Interaction):
-            await reserve_reply(interaction, interaction.user, True)
-
-        @reserve_group.command(name="return", description="Request staff approval to return as a Freelancer")
-        async def reserve_return(interaction: discord.Interaction):
+        @public.command(name="reserve", description="Move to Reserve immediately or request a return as Freelancer")
+        @app_commands.choices(action=[app_commands.Choice(name="Enter Reserve immediately",value="enter"),
+                                    app_commands.Choice(name="Request return to Freelancer",value="return")])
+        async def reserve_action(interaction: discord.Interaction, action: str):
+            if action == "enter":
+                return await reserve_reply(interaction, interaction.user, True)
+            if action != "return":
+                return await interaction.response.send_message("Invalid Reserve action.",ephemeral=True)
             await interaction.response.defer(ephemeral=True)
             member = interaction.user
             requested = await asyncio.to_thread(store.run, lambda db: membership.request_reserve_return(db, member.id))
             if requested:
-                suffix = await reserve_notice(member, f"requested a return. Approve with `/tae-reserve-admin member:{member.id} enter:False`.")
+                suffix = await reserve_notice(member, f"requested a return (ID {member.id}). Use /tae-admin dashboard > Personnel > Reserve transfer or return > Approve return to Freelancer.")
                 result = "Return requested. You will stay in Reserve until staff approve." + suffix
             else:
                 result = "No new request filed: you are not in Reserve or already have a pending request."
@@ -592,7 +592,6 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 return
             await reserve_reply(interaction, member, enter)
 
-        client.tree.add_command(reserve_admin, guild=guild)
     async def onboard_application(application_id, discord_id, answers):
         member = await client.get_guild(guild_id).fetch_member(int(discord_id))
         result = await asyncio.to_thread(sheet_action, lambda db, google: onboarding.enroll(
@@ -610,7 +609,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     result += ' Unit Roster refresh pending. Run /tae-maintenance roster-sync to preview; do not repeat acceptance.'
         return result
 
-    ticket_open_view, ticket_close_view = ticket_ui.configure(discord, app_commands, client, guild_id)
+    ticket_open_view, ticket_close_view, ticket_panel = ticket_ui.configure(discord, app_commands, client, guild_id)
     application_panel_class = application_ui.configure(discord, app_commands, client, store, guild_id, staff, applications_review_channel_id, enable_application_roles,
         onboard_application if enable_auto_onboarding else None)
     personnel_ui.configure(discord,app_commands,client,store,guild_id,public,sheet_action,enable_clan_training,refresh_clans,enable_reserve,protected_rank_role_ids)
@@ -645,27 +644,16 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             await interaction.followup.send(page, ephemeral=True,
                                             allowed_mentions=discord.AllowedMentions.none())
 
-    @app_commands.checks.cooldown(1, 10, key=lambda interaction: interaction.user.id)
-    async def staff_help(interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        member = await interaction.guild.fetch_member(interaction.user.id)
-        roles = {role.id for role in member.roles}
-        administrator = member.guild_permissions.administrator
-        if not (personnel_policy.trainer_allowed(administrator, roles) or 1477486340101902517 in roles):
-            await interaction.followup.send("Staff help requires Administrator, an authorized trainer role, or Recruitment Officer.", ephemeral=True)
-            return
-        for page in command_help(public, staff, administrator, roles, maintenance, staff_only=True):
-            await interaction.followup.send(page, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     @public.command(name="register", description="Submit your SteamID64/profile link for staff approval")
     @app_commands.checks.cooldown(1, 60, key=lambda interaction: interaction.user.id)
     async def register(interaction: discord.Interaction, steam: str):
         await execute(interaction, store.request, str(interaction.user.id), steam)
 
-    @public.command(name="status", description="Show your own linked account and attendance preview privately")
+    @public.command(name="status", description="Privately check attendance, rank and certifications")
     @app_commands.checks.cooldown(1, 10, key=lambda interaction: interaction.user.id)
     async def status(interaction: discord.Interaction):
-        await execute(interaction, store.status, str(interaction.user.id))
+        await show_member(interaction, interaction.user)
 
     @staff.command(name="pending", description="Show up to 20 pending account links for staff verification")
     @app_commands.checks.has_permissions(administrator=True)
@@ -709,7 +697,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     @staff.command(name="member", description="Privately inspect one member's attendance preview")
     @app_commands.checks.has_permissions(administrator=True)
     async def member_status(interaction: discord.Interaction, member: discord.Member):
-        await execute(interaction, store.status, str(member.id))
+        await show_member(interaction, member)
 
     @staff.command(name="health", description="Show collector evidence counts and pending link count")
     @app_commands.checks.has_permissions(administrator=True)
@@ -742,7 +730,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             lines.extend(" | ".join(str(field or "?") for field in row) for row in rows[:10])
             if len(rows) > 10:
                 filters = f" day:{date.isoformat()}" if date else " pending_only:True" if pending_only else ""
-                lines.append(f"Next page: /tae-maintenance loa-list{filters} page:{page + 1}")
+                lines.append(f"Next page: /tae-admin dashboard > Leave of absence > LOA List{filters} page:{page + 1}")
             return "\n".join(lines)
         await execute(interaction, display)
 
@@ -770,7 +758,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     async def absence_post(interaction: discord.Interaction, member: discord.Member, reviewed_loa_history: bool):
         await interaction.response.defer(ephemeral=True, thinking=True)
         if not allow_absence_posts or not bot_spam_channel_id or not loa_channel_id:
-            await interaction.followup.send("Posting disabled. Use /tae-admin missed for previews.", ephemeral=True)
+            await interaction.followup.send("Posting disabled. Use /tae-admin dashboard > Operations > Missed operations for previews.", ephemeral=True)
             return
         if not reviewed_loa_history:
             await interaction.followup.send("Review relevant LOA posts, refresh missed edits/deletions and resolve pending entries first.", ephemeral=True)
@@ -1166,7 +1154,18 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 await interaction.response.send_message("Select an About Us post published by this bot.",ephemeral=True)
                 return
             separator = "\n\n" if body.startswith("\n") else "\n"
-            await interaction.response.send_modal(AboutUsEditor(message,heading,body.lstrip("\n"),separator))
+            # A modal submission cannot directly open another Discord modal.
+            view = discord.ui.View(timeout=300)
+            button = discord.ui.Button(label="Open editor",style=discord.ButtonStyle.primary)
+
+            async def open_editor(click):
+                if click.guild_id != guild_id or click.user.id != interaction.user.id or not click.permissions.administrator:
+                    return await click.response.send_message("Administrator permission required.",ephemeral=True)
+                await click.response.send_modal(AboutUsEditor(message,heading,body.lstrip("\n"),separator))
+
+            button.callback = open_editor
+            view.add_item(button)
+            await interaction.response.send_message(f"Edit **{heading}** in {channel.mention}.",view=view,ephemeral=True)
             return
         if not confirm:
             await interaction.response.send_message("Set confirm to True to publish five new posts. To edit instead, choose a section or supply message_id.",ephemeral=True)
@@ -1194,7 +1193,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             "Everyone starts with **Rifleman (0 points)**. Training earns certifications. You can hold more certifications "
             "than you have active at once. At the in-game specialization Gonk, switch among your trained specializations "
             "as long as your active picks total **9 points or less**.\n\n"
-            "Use **`/tae training`** to check your certifications and recorded primaries. "
+            "Use **`/tae status`** to check your certifications and recorded primaries. "
             f"Reach out to <@&{personnel_policy.ADVISOR}> to arrange training.",
         )
         sent = 0
@@ -1212,13 +1211,17 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
 
     maintenance = arrange_commands(app_commands, public, staff)
 
-    @public.command(name="training", description="Privately show your own certifications and recorded primaries")
-    async def my_training(interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        record = await asyncio.to_thread(
-            store.run, lambda db: personnel_policy.training_record(db, guild_id, interaction.user.id))
-        await interaction.followup.send(personnel_ui.member_training_summary(record), ephemeral=True,
-                                        allowed_mentions=discord.AllowedMentions.none())
+    async def show_member(interaction, member):
+        await execute(interaction, store.status, str(member.id))
+        record = await asyncio.to_thread(store.run, lambda db: personnel_policy.training_record(db, guild_id, member.id))
+        roles = {role.id for role in member.roles}
+        ranks = [r["name"] for r in promotions.RANKS if r["role"] in roles]
+        rank = ", ".join(ranks) or "No standard rank"
+        summary = personnel_ui.member_training_summary(record)
+        if member.id != interaction.user.id:
+            summary = summary.replace("Your training record","Training record").replace("for you yet","for this member")
+        await interaction.followup.send(f"**{discord.utils.escape_markdown(member.display_name)} | {rank}**\n{summary}",
+                                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name='review', description='Audit Discord rank roles and nickname prefixes; optionally review one member')
     @app_commands.checks.has_permissions(administrator=True)
@@ -1258,12 +1261,14 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             await interaction.followup.send('Rank/name review attached. No roles or nicknames changed.', ephemeral=True,
                 file=discord.File(io.BytesIO(text.encode('utf-8')), filename='rank-name-review.txt'),
                 allowed_mentions=discord.AllowedMentions.none(), **options)
-    staff.add_command(app_commands.command(name="help", description="Privately show staff commands available to your roles and recovery guidance")(staff_help))
     staff.add_command(review_ranks)
+    extras = {"ticket-panel":ticket_panel, "about-us":post_about_us}
+    if enable_reserve:
+        extras["reserve"] = reserve_admin
+    staff_dashboard.configure(discord,app_commands,guild_id,staff,maintenance,extras)
     client.tree.add_command(public, guild=guild)
     client.tree.add_command(staff, guild=guild)
     client.tree.add_command(maintenance, guild=guild)
-    client.tree.add_command(post_about_us, guild=guild)
     return client
 
 
@@ -1280,6 +1285,7 @@ def main():
     parser.add_argument("--enable-scheduled-recap", action="store_true", help="Post a Saturday 5 PM Eastern Main operation preview to bot-spam; requires --auto-from")
     parser.add_argument("--operation-planning-channel-id", type=int, help="Post confirmed promotion and Reserve notices in this channel; requires --auto-from")
     parser.add_argument("--enable-reserve", action="store_true", help="Enable player and staff Reserve commands")
+    parser.add_argument("--personnel-dir", type=Path, help="Write live personnel.txt to the server userconfig/TAE folder")
     parser.add_argument("--sheets-credentials", type=Path, help="Path to private Google service-account key; read-only unless separately enabled")
     parser.add_argument("--enable-sheet-writes", action="store_true", help="Explicitly enable finalized exports to Google; requires Editor sharing")
     parser.add_argument("--applications-review-channel-id", type=int, help="Enable the Apply panel workflow; destination must be staff-only")
@@ -1310,6 +1316,8 @@ def main():
         parser.error("Live workflow requires the configured TAE guild, LOA channel and bot-spam channel")
     if args.auto_from and not args.enable_live_workflow:
         parser.error("--auto-from requires --enable-live-workflow")
+    if args.personnel_dir and (not args.personnel_dir.is_absolute() or args.guild_id != promotions.GUILD_ID):
+        parser.error("Personnel export requires the TAE guild and an absolute directory.")
     if args.enable_reserve and not (args.enable_live_workflow and args.enable_roster_scan and args.operation_planning_channel_id):
         parser.error("Reserve commands require live workflow, roster scan and an operation-planning channel.")
     if (args.enable_scheduled_recap or args.operation_planning_channel_id is not None) and not args.auto_from:
@@ -1340,7 +1348,7 @@ def main():
                               args.bot_spam_channel_id, args.allow_absence_posts, args.protected_rank_role_id,
                               args.enable_live_workflow, args.auto_from, args.sheets_credentials,
                               args.enable_sheet_writes, args.applications_review_channel_id,args.enable_application_roles,args.enable_roster_scan,args.enable_auto_onboarding,args.enable_clan_training,args.enable_link_queue,
-                              args.enable_scheduled_recap, args.operation_planning_channel_id, args.enable_reserve)
+                              args.enable_scheduled_recap, args.operation_planning_channel_id, args.enable_reserve, args.personnel_dir)
     except ValueError as error:
         detail = str(error).replace(os.environ.get("TAE_DISCORD_TOKEN") or "\x00", "[REDACTED]")
         parser.exit(1, "Discord command construction failed: " + detail[:500] + "\nNo Discord connection made; do not reset the database or credentials.\n")

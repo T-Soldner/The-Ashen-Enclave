@@ -5,6 +5,7 @@ import unittest
 
 import clan_training as policy
 from discord_bot import arrange_commands, command_help
+import staff_dashboard
 
 
 class Group:
@@ -57,65 +58,49 @@ def registered_commands():
 class HelpTests(unittest.TestCase):
     def setUp(self):
         groups = registered_commands()
-        member_training = groups.pop("after_arrange").get_command("training")
-        member_training.parent = None
         self.public, self.staff = groups["public"], groups["staff"]
-        self.before = sum(len(g.commands) for g in groups.values()) - 1
+        self.public.name, self.staff.name = "tae", "tae-admin"
         self.maintenance = arrange_commands(SimpleNamespace(Group=Group), self.public, self.staff)
-        self.public.add_command(member_training)
-        self.staff.add_command(Group("help"))
-        self.staff.add_command(Group('review'))  # Registered after rearranging the full staff group.
+        self.staff.add_command(Group("review"))
+        self.handlers = staff_dashboard.collect(self.staff,self.maintenance,
+            {key:Group(key) for key in ("reserve","ticket-panel","about-us")})
+        for group in self.staff,self.maintenance:
+            group.add_command(Group("dashboard"))
 
     def text(self, **kwargs):
         return "\n".join(command_help(self.public, self.staff, maintenance=self.maintenance, **kwargs))
 
-    def test_exact_member_and_staff_surface(self):
-        self.assertEqual({c.name for c in self.public.commands}, {"help", "status", "register", "clan-apply", "training"})
-        self.assertEqual({c.name for c in self.staff.commands}, {"help", "health", "member", "training", "transfer", "review", "op-credit"})
-        training = next(c for c in self.staff.commands if c.name == "training")
-        self.assertEqual({c.name for c in training.commands}, {"edit", "status"})
+    def test_registered_shortcuts(self):
+        self.assertEqual({c.name for c in self.public.commands}, {"help","status","register","clan-apply","reserve"})
+        self.assertEqual({c.name for c in self.staff.commands}, {"dashboard","training","transfer","review","op-credit"})
+        self.assertEqual({c.name for c in self.maintenance.commands}, {"dashboard","roster-sync","sheets"})
+        self.assertEqual([c.name for c in self.staff.get_command("training").commands],["edit"])
+        self.assertEqual([c.name for c in self.maintenance.get_command("sheets").commands],["sync"])
+        self.assertNotIn("training legacy-import",self.handlers)
 
-    def test_all_recovery_handlers_retained_and_groups_under_limit(self):
-        def leaves(group):
-            self.assertLessEqual(len(group.commands), 25)
-            return sum(leaves(c) if c.commands else 1 for c in group.commands)
-        total = sum(leaves(g) for g in (self.public, self.staff, self.maintenance))
-        self.assertEqual(total, self.before + 3)
-        recovery = {c.name: c for c in self.maintenance.commands}
-        self.assertEqual({c.name for c in recovery["links"].commands}, {"pending", "approve", "reject"})
-        self.assertEqual({c.name for c in recovery["sheets"].commands}, {"bind", "init", "sync"})
-        self.assertEqual({c.name for c in recovery["setup-recovery"].commands}, {"application-pending", "application-review"})
-        self.assertEqual({c.name for c in recovery["training"].commands}, {"legacy-import", "legacy-map", "legacy-auto-map"})
+    def test_guide_permissions(self):
+        self.assertNotIn("/tae-admin",self.text())
+        self.assertNotIn("/tae-maintenance",self.text())
+        self.assertIn("/tae status",self.text())
+        leader = self.text(roles={policy.LEADER})
+        self.assertIn("/tae-admin training edit",leader)
+        self.assertIn("/tae-maintenance dashboard",leader)
+        self.assertNotIn("/tae-admin transfer",leader)
+        recruiter = self.text(roles={staff_dashboard.RECRUITER})
+        self.assertIn("/tae-maintenance dashboard",recruiter)
+        self.assertNotIn("/tae-admin dashboard",recruiter)
+        pages = command_help(self.public,self.staff,administrator=True,maintenance=self.maintenance)
+        self.assertTrue(all(len(page)<=1900 for page in pages))
+        self.assertIn("/tae-maintenance sheets sync","\n".join(pages))
 
-    def test_members_only_see_member_commands(self):
-        text = self.text()
-        self.assertIn("/tae register", text)
-        self.assertIn("/tae training", text)
-        self.assertNotIn("/tae-admin", text)
-        self.assertNotIn("/tae-maintenance", text)
-
-    def test_trainer_and_leader_sections(self):
-        text = self.text(roles={policy.LEADER})
-        self.assertIn("/tae-admin training edit", text)
-        self.assertIn("/tae-maintenance clan-review", text)
-        self.assertIn("/tae-maintenance roster-sync", text)
-        self.assertNotIn("legacy-import", text)
-        self.assertNotIn("/tae-admin transfer", text)
-        self.assertNotIn("/tae-maintenance links approve", text)
-        self.assertNotIn("clan-review", self.text(roles={policy.SECOND}))
-
-    def test_recruiter_only_sees_authorized_staff_commands(self):
-        text = self.text(roles={1477486340101902517})
-        self.assertIn("/tae-maintenance setup-recovery application-review", text)
-        self.assertNotIn("application-pending", text)
-        self.assertNotIn("/tae-maintenance links approve", text)
-
-    def test_admin_gets_advanced_commands_and_bounded_pages(self):
-        pages = command_help(self.public, self.staff, administrator=True, maintenance=self.maintenance)
-        self.assertTrue(all(len(page) <= 1900 for page in pages))
-        self.assertIn("/tae-maintenance training legacy-import", "\n".join(pages))
-        self.assertIn("/tae-maintenance links approve", "\n".join(pages))
-        self.assertIn("/tae-maintenance sheets sync", "\n".join(pages))
+    def test_action_visibility(self):
+        for key in self.handlers:
+            self.assertFalse(staff_dashboard.allowed(key,False,set()))
+            self.assertTrue(staff_dashboard.allowed(key,True,set()))
+        self.assertTrue(staff_dashboard.allowed("training edit",False,{policy.SECOND}))
+        self.assertFalse(staff_dashboard.allowed("clan-review",False,{policy.SECOND}))
+        self.assertTrue(staff_dashboard.allowed("clan-review",False,{policy.LEADER}))
+        self.assertFalse(staff_dashboard.allowed("reserve",False,{policy.LEADER}))
 
     def test_moves_retain_same_command_objects(self):
         groups = registered_commands()

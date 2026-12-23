@@ -38,6 +38,16 @@
 
 # Patch and Release Notes
 
+- Use Workshop-Release.ps1 for TAE Workshop releases. Prepare locally first.
+  Only run Release when the user requests a Git release to dev and main.
+  Show the exact serialized notes and target before asking for separate,
+  explicit Workshop approval for that package. Never treat a build, commit,
+  merge, or request for notes as upload approval. Never auto-retry Publisher.
+
+- When asked for patch notes, return only Workshop-ready mod notes with the
+  serialized version number. Omit attendance bot changes, release status,
+  testing, deployment details and internal cleanup with no player-facing effect.
+
 - After every merge into main, include player-facing patch notes for the mod in
   the merge summary. Keep attendance bot changes out of the mod patch notes.
 - Write straightforward, player-friendly notes that curious users can understand.

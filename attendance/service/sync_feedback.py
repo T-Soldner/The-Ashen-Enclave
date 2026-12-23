@@ -30,7 +30,7 @@ def instructions(error):
         lines += ['Then preview the roster:', '`/tae-maintenance roster-sync`',
                   'Only after inspecting that fresh preview, run:', '`/tae-maintenance roster-sync confirm:True`']
     elif stage == 'Clan grouping':
-        lines += ['Check Discord member access:', '`/tae-maintenance personnel-check`',
+        lines += ['Check Discord member access:', '`/tae-maintenance dashboard > Diagnostics > Personnel Check`',
                   'If both checks pass, staff should inspect the hidden Attendance clan groups helper before retrying.']
     lines += ['If the preview reports uncertain receipts, stop and send the output to staff; do not keep retrying.',
               'For server diagnostics: `Get-Content D:\\TAEAttendance\\logs\\bot.log -Tail 30`',

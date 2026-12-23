@@ -8,9 +8,31 @@ import re
 import sqlite3
 import sys
 import time
+from urllib.parse import unquote
 from attendance import link, report
 
 MARKER = "TAE_ATTENDANCE_V1|"
+MISSION_HEADER = re.compile(
+    r'^\s*(?:(?:\d{4}/\d{1,2}/\d{1,2},?\s+)?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s+)?'
+    r'(Starting mission|Mission file|Mission world|Mission directory):\s*(.*?)\s*$', re.I)
+TRAINING = "ashen enclave training simulation"
+
+
+def mission_context(line, name, world):
+    match = MISSION_HEADER.match(line)
+    if not match:
+        return name, world
+    field, value = (item.casefold() for item in match.groups())
+    if field == "starting mission":
+        return "", ""
+    if field == "mission world":
+        return name, value
+    if field == "mission directory" and name not in ("", "__cur_mp"):
+        return name, world
+    value = unquote(value).strip().replace("\\", "/").rstrip("/").split("/")[-1]
+    value = re.sub(r"\s+\([^()]*\)$", "", value).removesuffix(".pbo")
+    return value.removesuffix(".vr"), "vr" if value.endswith(".vr") else ""
+
 RECORD_START = re.compile(r'^\s*(?:(?:\d{4}/\d{1,2}/\d{1,2},?\s+)?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s+)?"TAE_ATTENDANCE_V1\|')
 
 
@@ -33,6 +55,9 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS cursors (
             source TEXT PRIMARY KEY, offset INTEGER NOT NULL,
             prefix_hash TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS rpt_missions (
+            source TEXT PRIMARY KEY, offset INTEGER NOT NULL, name TEXT NOT NULL, world TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS observed_players (
             steam_id TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL
@@ -85,6 +110,20 @@ def ingest(db, path):
         prefix = hashlib.sha256(stream.read(min(offset, 512))).hexdigest()
         if offset > size or (cursor and prefix != cursor[1]):
             offset = 0
+        context = db.execute("SELECT name,world FROM rpt_missions WHERE source=? AND offset=?",
+                             (source,offset)).fetchone() if offset else None
+        name, world = context or ("", "")
+        # When upgrading mid-mission, recover headers without replaying old attendance.
+        if offset and not context:
+            if size == offset:
+                return 0
+            stream.seek(0)
+            while stream.tell() < offset:
+                raw = stream.readline()
+                if not raw:
+                    break
+                if b"mission" in raw.lower():
+                    name, world = mission_context(raw.decode("utf-8", errors="replace"),name,world)
         stream.seek(offset)
         while True:
             start = stream.tell()
@@ -95,6 +134,10 @@ def ingest(db, path):
                 stream.seek(start)
                 break
             line = raw.decode("utf-8", errors="replace")
+            if "mission" in line.lower():
+                name, world = mission_context(line,name,world)
+            if name == TRAINING and world == "vr" and RECORD_START.match(line):
+                continue
             identity = re.fullmatch(r'\s*(?:(?:\d{4}/\d{1,2}/\d{1,2},?\s+)?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s+)?"TAE_IDENTITY_V1\|([0-9]{17})\|([0-9,]{1,800})\|END"\s*', line)
             if identity:
                 try:
@@ -121,6 +164,7 @@ def ingest(db, path):
         stream.seek(0)
         prefix = hashlib.sha256(stream.read(min(offset, 512))).hexdigest()
         db.execute("INSERT OR REPLACE INTO cursors VALUES (?,?,?)", (source, offset, prefix))
+        db.execute("INSERT OR REPLACE INTO rpt_missions VALUES (?,?,?,?)", (source,offset,name,world))
     return inserted
 
 
