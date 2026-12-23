@@ -112,12 +112,14 @@ def primary_role_ids(keys):
 
 
 def training_editor_keys(keys):
-    keys = set(keys)
+    keys = set(keys) - {"rifleman"}
     return (keys - PILOTS) | ({"pilot"} if keys & PILOTS else set())
 
 
 def training_editor_record(certified, primaries, original_certified, original_primaries):
-    certified, primaries = set(certified), set(primaries)
+    # Standard Equipment is implicit; preserve historical marks without offering it.
+    certified = set(certified) | (set(original_certified) & {"rifleman"})
+    primaries = set(primaries) | (set(original_primaries) & {"rifleman"})
     legacy_certified = set(original_certified) & PILOTS
     legacy_primary = set(original_primaries) & PILOTS
     if "pilot" in certified:
@@ -187,6 +189,10 @@ def training_record(db, guild, member):
             "revision":row[3],"trainer":row[4],"updated":row[5]}
 
 
+class MemberHierarchyError(ValueError):
+    """The target outranks the bot or owns the server."""
+
+
 def commit_training(db, guild, member, payload):
     with db:
         current = training_record(db,guild,member)
@@ -195,6 +201,10 @@ def commit_training(db, guild, member, payload):
         db.execute("INSERT OR REPLACE INTO training_records VALUES (?,?,?,?,?,?,?,?)",
                    (str(guild),str(member),payload["name"],json.dumps(payload["certified"]),json.dumps(payload["primaries"]),
                     payload["revision"]+1,payload["actor"],now()))
-        db.execute("UPDATE training_jobs SET state='complete' WHERE guild=? AND member=?", (str(guild),str(member)))
+        if payload.get("manual_roles"):
+            db.execute("INSERT OR REPLACE INTO training_jobs VALUES (?,?,?,'manual-roles')",
+                       (str(guild),str(member),json.dumps(payload)))
+        else:
+            db.execute("UPDATE training_jobs SET state='complete' WHERE guild=? AND member=?", (str(guild),str(member)))
         db.execute("UPDATE legacy_training_imports SET role_state='reconciled' WHERE guild=? AND member=?", (str(guild),str(member)))
         return audit(db,payload["actor"],member,"training-updated",json.dumps(payload))

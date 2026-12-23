@@ -60,9 +60,12 @@ def reconcile_roles(db, guild, members, actor, stamp, reserve=False, protected=(
             primary = {key for key,spec in policy.SPECIALIZATIONS.items() if spec[2] in roles}
             old = set(record["primaries"]) if record else set()
             if policy.primary_role_ids(old) == roles & policy.PRIMARY_ROLES:
+                db.execute("UPDATE training_jobs SET state='complete' WHERE guild=? AND member=? AND state='manual-roles'", (guild,uid))
                 continue
-            if db.execute("SELECT 1 FROM training_jobs WHERE guild=? AND member=? AND state!='complete'", (guild,uid)).fetchone():
-                report[uid] = {"name":name,"held":"Unfinished training job"}
+            job = db.execute("SELECT state FROM training_jobs WHERE guild=? AND member=? AND state!='complete'", (guild,uid)).fetchone()
+            if job:
+                reason = "Manual primary role sync required" if job[0] == "manual-roles" else "Unfinished training job"
+                report[uid] = {"name":name,"held":reason}
                 continue
             if "dropship" in primary and old & policy.PILOTS:
                 primary = (primary - {"dropship"}) | (old & policy.PILOTS)

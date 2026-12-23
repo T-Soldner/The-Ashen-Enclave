@@ -199,27 +199,44 @@ class Workflow:
             payload = {"name":member["name"],"certified":sorted(certified),"primaries":sorted(primaries),
                        "actor":str(actor),"revision":revision,"points":points}
             job = await self.db(lambda db: db.execute("SELECT payload,state FROM training_jobs WHERE guild=? AND member=?",(self.guild,str(member_id))).fetchone())
-            if job and job[1] != "complete":
+            if job and job[1] not in ("complete","manual-roles"):
                 previous = json.loads(job[0])
                 if previous != payload or actual != desired_roles:
                     raise ValueError("Earlier training role changes need reconciliation; no blind retry.")
             else:
-                if actual != expected_roles and not legacy_pending:
-                    raise ValueError("Discord primary roles changed outside the tracker. Staff must reconcile before saving.")
-                # Removing obsolete primaries first avoids temporarily granting >9 points.
                 desired = {"add":sorted(desired_roles-actual),"remove":sorted(actual-desired_roles),"remove_first":True}
-                await self.transport.preflight(member_id,set(desired["add"])|set(desired["remove"]))
+                async def recheck_trainer():
+                    fresh_admin,fresh_roles = await self.transport.actor(actor)
+                    if not policy.trainer_allowed(fresh_admin,fresh_roles):
+                        raise ValueError("Trainer permissions changed before saving.")
+                    pilot_ok = policy.pilot_allowed(fresh_admin,fresh_roles)
+                    policy.validate_training(certified,primaries,old_certified,old_primary,pilot_ok)
+                    if changing_pilot_roles and not pilot_ok:
+                        raise ValueError("Pilot approval permissions changed before saving.")
+                manual = None
+                if actual != desired_roles:
+                    try:
+                        await self.transport.preflight(member_id,actual ^ desired_roles)
+                    except policy.MemberHierarchyError:
+                        manual = desired
+                # A reviewed exact match can reconcile manual edits without any role writes.
+                if manual or actual == desired_roles:
+                    await recheck_trainer()
+                    fresh = await self.transport.member(member_id)
+                    if fresh["bot"] or policy.HOUSE not in fresh["roles"] or set(fresh["roles"]) & policy.PRIMARY_ROLES != actual:
+                        raise ValueError("Member roles changed while saving. Reopen the editor.")
+                    if manual:
+                        payload["manual_roles"] = manual
+                    event = await self.db(lambda db: policy.commit_training(db,self.guild,member_id,payload))
+                    return event, manual
+                if actual != expected_roles and not legacy_pending:
+                    raise ValueError("Discord primary roles changed outside the tracker. Match the primary selection to the current Discord roles and save, or restore the previously recorded roles first.")
                 def reserve(db):
                     with db:
                         db.execute("INSERT OR REPLACE INTO training_jobs VALUES (?,?,?,'applying')",(self.guild,str(member_id),json.dumps(payload)))
                 await self.db(reserve)
                 try:
-                    fresh_admin,fresh_roles = await self.transport.actor(actor)
-                    if not policy.trainer_allowed(fresh_admin,fresh_roles):
-                        raise ValueError("Trainer permissions changed before saving.")
-                    policy.validate_training(certified,primaries,old_certified,old_primary,policy.pilot_allowed(fresh_admin,fresh_roles))
-                    if changing_pilot_roles and not policy.pilot_allowed(fresh_admin,fresh_roles):
-                        raise ValueError("Pilot approval permissions changed before saving.")
+                    await recheck_trainer()
                     await self.transport.apply(member_id,desired)
                     if set((await self.transport.member(member_id))["roles"]) & policy.PRIMARY_ROLES != desired_roles:
                         raise ValueError("Primary roles could not be verified.")
@@ -229,4 +246,4 @@ class Workflow:
                             db.execute("UPDATE training_jobs SET state='uncertain' WHERE guild=? AND member=?",(self.guild,str(member_id)))
                     await self.db(uncertain)
                     raise
-            return await self.db(lambda db: policy.commit_training(db,self.guild,member_id,payload))
+            return await self.db(lambda db: policy.commit_training(db,self.guild,member_id,payload)), None

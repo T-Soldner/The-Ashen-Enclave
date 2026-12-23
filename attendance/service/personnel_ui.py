@@ -8,7 +8,8 @@ from personnel_workflow import Workflow
 import personnel_sheets
 import legacy_training
 
-TRAINING_CHOICES = {key: (name,cost) for key,(name,cost,_) in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
+TRAINING_CHOICES = {key: (name,cost) for key,(name,cost,_) in policy.SPECIALIZATIONS.items()
+                    if key not in policy.PILOTS and key != "rifleman"}
 TRAINING_CHOICES["pilot"] = ("Pilot", policy.SPECIALIZATIONS["dropship"][1])
 
 
@@ -69,7 +70,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
             if not bot.guild_permissions.manage_roles:
                 raise ValueError("Bot needs Manage Roles.")
             if role_ids and target is not None and (target.id == server().owner_id or target.top_role >= bot.top_role):
-                raise ValueError("Discord hierarchy prevents updating this member's roles.")
+                raise policy.MemberHierarchyError("Discord hierarchy prevents updating this member's roles.")
             roles = {role.id:role for role in await server().fetch_roles()}
             for identifier in role_ids:
                 role = roles.get(identifier)
@@ -393,15 +394,20 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                 await destination(policy.PLANNING_CHANNEL)
                 certified,primaries = policy.training_editor_record(
                     self.certified,self.primaries,self.original_certified,self.original_primaries)
-                event_id = await workflow.save_training(self.actor,self.member,certified,primaries,self.revision)
+                event_id, manual = await workflow.save_training(self.actor,self.member,certified,primaries,self.revision)
                 self.stop()
                 notes = ["Training saved; Discord has primary roles only. Certifications remain in the tracker."]
+                if manual:
+                    notes = ["Training saved. Discord hierarchy prevented role updates. Manually sync primary roles:"]
+                    for action in ("remove", "add"):
+                        if manual[action]:
+                            notes.append(action.capitalize() + ": " + ", ".join(f"<@&{rid}>" for rid in manual[action]))
                 try:
                     await training_notice(event_id,self.member,certified,primaries)
                 except Exception:
                     notes.append("Operation-planning notice pending/uncertain; inspect training status before retrying.")
                 notes.append(await after_change())
-                await interaction.followup.send(" ".join(notes),ephemeral=True)
+                await interaction.followup.send(" ".join(notes),ephemeral=True,allowed_mentions=discord.AllowedMentions.none())
             except Exception as error:
                 await failure(interaction,error)
 

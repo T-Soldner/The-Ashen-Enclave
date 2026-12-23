@@ -70,6 +70,14 @@ class TrainingEditorPilotTests(unittest.TestCase):
         self.assertNotIn("Starfighter", summary)
         self.assertIn("No training record", member_training_summary(None))
 
+    def test_standard_equipment_is_implicit_in_editor(self):
+        from personnel_ui import TRAINING_CHOICES
+        self.assertNotIn("rifleman", TRAINING_CHOICES)
+        old = {"rifleman", "medic"}
+        self.assertEqual(policy.training_editor_keys(old), {"medic"})
+        new = {"tech", "rifleman"}
+        self.assertEqual(policy.training_editor_record({"tech"}, {"tech"}, old, old), (new, new))
+
     def test_new_pilot_uses_renamed_role(self):
         certs, primary = policy.training_editor_record({"pilot"}, {"pilot"}, set(), set())
         self.assertEqual((certs, primary), ({"dropship"}, {"dropship"}))
@@ -411,6 +419,43 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         record = self.store.run(lambda db: policy.training_record(db,GUILD,"1"))
         self.assertEqual(set(record["certified"]),certs)
         self.assertEqual(record["revision"],1)
+
+    async def test_hierarchy_saves_record_without_roles_and_protects_against_sync(self):
+        picks = {"phoenix","tech","communications"}
+        with patch.object(self.roles,"preflight",side_effect=policy.MemberHierarchyError()):
+            _,manual = await self.workflow.save_training("admin","1",picks,picks,0)
+            self.assertEqual(set(manual["add"]),policy.primary_role_ids(picks))
+            await self.workflow.save_training("admin","1",picks | {"demo"},picks,1)
+        self.assertEqual(self.roles.calls,0)
+        def sync(db):
+            with db:
+                return sheets.reconcile_roles(db,GUILD,list(self.roles.people.values()),"admin","now")
+        self.assertIn("Manual",self.store.run(sync)["1"]["held"])
+        record = self.store.run(lambda db: policy.training_record(db,GUILD,"1"))
+        self.assertEqual(set(record["primaries"]),picks)
+        self.assertEqual(record["revision"],2)
+        self.roles.people["1"]["roles"].update(policy.primary_role_ids(picks))
+        self.assertEqual(self.store.run(sync),{})
+        self.assertEqual(self.store.run(lambda db: db.execute("SELECT state FROM training_jobs").fetchone()[0]),"complete")
+
+    async def test_other_preflight_failures_do_not_save_training(self):
+        with patch.object(self.roles,"preflight",side_effect=ValueError("Bot needs Manage Roles.")):
+            with self.assertRaisesRegex(ValueError,"Manage Roles"):
+                await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)
+        self.assertIsNone(self.store.run(lambda db: policy.training_record(db,GUILD,"1")))
+
+    async def test_reviewed_manual_roles_can_reconcile_without_writes(self):
+        await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)
+        picks = {"phoenix","communications","tech"}
+        held = self.roles.people["1"]["roles"]
+        held.difference_update(policy.PRIMARY_ROLES)
+        held.update(policy.primary_role_ids(picks))
+        _,manual = await self.workflow.save_training("admin","1",picks | {"medic"},picks,1)
+        self.assertIsNone(manual)
+        self.assertEqual(self.roles.calls,1)
+        record = self.store.run(lambda db: policy.training_record(db,GUILD,"1"))
+        self.assertEqual(set(record["primaries"]),picks)
+        self.assertIn("medic",record["certified"])
 
     async def test_stale_training_editor_and_manual_role_drift(self):
         await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)

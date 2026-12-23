@@ -78,9 +78,9 @@ private _ammo = [];
 } forEach _allowed;
 _allowed append (_ammo apply {toLower _x});
 
+private _canUseHeDrone = [_assigned] call TAE_fnc_canDetonateDroid;
 private _filtered = _full select {
 	private _key = toLower _x;
-	if (_key == "1rnd_rc40_he_shell_rf") exitWith {[_assigned] call TAE_fnc_canDetonateDroid};
 	private _type = ([_x] call BIS_fnc_itemType) param [0, ""];
 	private _gl = _key find "ugl_" >= 0 || {_key find "ugl_mk" >= 0} ||
 		{_key find "_shell" >= 0 && {_key find "smoke" >= 0 || {_key find "grenade" >= 0} ||
@@ -88,7 +88,8 @@ private _filtered = _full select {
 		{_key find "ace_40mm_" == 0} || {_key find "launchergrenade" >= 0} ||
 		{_key find "masterkey_" >= 0} || {_key in ["ace_huntir_m203", "ida_he_riflegrenade"]};
 	if (_gl) then {
-		"grenadier" in _assigned
+		// Return a predicate per item; exitWith would terminate the entire select.
+		if (_key == "1rnd_rc40_he_shell_rf") then {_canUseHeDrone} else {"grenadier" in _assigned}
 	} else {
 		if (_key in _gated) then {
 			_key in _allowed
