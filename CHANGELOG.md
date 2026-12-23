@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.6.8 - December 23, 2026
+
+- Added Shen's custom JT-12 jetpack to the arsenal in standard and long-range radio variants.
+- Added Samantha's custom Nite Owl armor and bracers, updated her helmet and equipped the new armor in her preset.
+- Updated Fade's War Chief armor texture.
+
 ## 1.3.6.7 - December 22, 2026
 
 - Promotions no longer lock you out of standard or Nite Owl armor and helmets from earlier ranks. You can keep using saved loadouts with that gear in the specialization arsenal and select earlier ranks' wearable presets.
