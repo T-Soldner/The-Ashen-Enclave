@@ -1050,7 +1050,8 @@ class CfgVehicles {
 		airBrakeFrictionCoef = 60;
 		scope = 2;
 		scopeCurator = 2;
-		displayName = "V-wing Starfighter";
+		displayName = "V-wing ""Ashen Viper""";
+		displayNameShort = "V-wing ""Ashen Viper""";
 		author = "3rd Army Studios, MokTech Industries and Edonn";
 		side = 2;
 		faction = "TAE_Faction_HouseKarr";
@@ -1065,7 +1066,7 @@ class CfgVehicles {
 		textureList[] = {"TAE_HouseKarr", 1};
 		class TextureSources {
 			class TAE_HouseKarr {
-				displayName = "House Karr";
+				displayName = "Ashen Viper";
 				author = "3rd Army Studios and Edonn";
 				textures[] = {
 					"\TAEVehicles\data\vwing\vwing_main_co.paa",
@@ -1211,8 +1212,8 @@ class CfgVehicles {
 		scopeCurator = 2;
 		flaps = 0;
 		flapsFrictionCoef = 0;
-		displayName = "Delta-7 ""Ashwing""";
-		displayNameShort = "Delta-7 ""Ashwing""";
+		displayName = "Delta-7 ""Ashen Wraith""";
+		displayNameShort = "Delta-7 ""Ashen Wraith""";
 		hiddenSelectionsTextures[] = {
 			"\TAEVehicles\data\delta7\DEL7_Hull_Purple_DarkRed_co.paa",
 			"3AS\3AS_Delta7\data\Delta7_Landing_Gear_co.paa",
@@ -1223,7 +1224,7 @@ class CfgVehicles {
 		mti_aircraft_hasSkins = 1;
 		class TextureSources: TextureSources {
 			class TAE_Purple_DarkRed {
-				displayName = "Ashwing";
+				displayName = "Ashen Wraith";
 				author = "3rd Army Studios and Edonn";
 				factions[] = {};
 				mti_aircraft_scope = 1;
