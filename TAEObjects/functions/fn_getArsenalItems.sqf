@@ -698,6 +698,8 @@
 	"tae_jimothy_JT12",
 	"tae_frenk_JT12",
 	"tae_hades_JT12",
+	"tae_shen_JT12",
+	"tae_shen_JT12_LR",
 	"tae_stasik_JT12_LR",
 	"tae_edonn_JT13_LR",
 	"tae_edonn_JT13",

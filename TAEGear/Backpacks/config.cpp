@@ -35,6 +35,8 @@ class CfgPatches {
 			"tae_jimothy_JT12",
 			"tae_frenk_JT12",
 			"tae_hades_JT12",
+			"tae_shen_JT12",
+			"tae_shen_JT12_LR",
 			"tae_stasik_JT12_LR",
 			"tae_edonn_JT13_LR",
 			"tae_edonn_JT13",
@@ -197,7 +199,8 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo", "Stasik", "Edonn", "Nova", "Jimothy", "Frenk", "Hades", "Andora" };
+				values[] = { "Hondo", "Stasik", "Edonn", "Nova", "Jimothy", "Frenk", "Hades", "Andora", "Shen" };
+				class Shen { label = "Shen"; };
 				class Andora { label = "Andora"; };
 				class Hades { label = "Hades"; };
 				class Frenk { label = "Frenk"; };
@@ -242,6 +245,8 @@ class XtdGearInfos {
 	class CfgVehicles {
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_frenk_JT12, "Frenk", "No")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_hades_JT12, "Hades", "No")
+		TAE_CUSTOM_BACKPACK_ARSENAL(tae_shen_JT12, "Shen", "No")
+		TAE_CUSTOM_BACKPACK_ARSENAL(tae_shen_JT12_LR, "Shen", "Yes")
 		TAE_CUSTOM_BACKPACK_ARSENAL(tae_jimothy_JT12, "Jimothy", "No")
 		//Jetpacks
 		TAE_JETPACK_ARSENAL(tae_jetpack_Z6, "Z6", "No")
@@ -550,6 +555,30 @@ class CfgVehicles {
 		hiddenSelectionsTextures[] = {
 			"TAEGear\data\Hades\JT12_Rocket_Hades.paa",
 			"TAEGear\data\Hades\JT12_Pack_Hades.paa"
+		};
+	};
+	class tae_shen_JT12 : tae_jetpack_JT12 {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Kandosii Mod Devs and Edonn";
+		displayName = "Shen's JT-12 Jetpack";
+		descriptionShort = "Shen's JT-12 Jetpack";
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Shen\JT12_Rocket_Shen_co.paa",
+			"TAEGear\data\Shen\JT12_Pack_Shen_co.paa"
+		};
+	};
+	class tae_shen_JT12_LR : tae_jetpack_JT12_LR {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Kandosii Mod Devs and Edonn";
+		displayName = "Shen's JT-12 LR Jetpack";
+		descriptionShort = "Shen's JT-12 LR Jetpack";
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Shen\JT12_Rocket_Shen_co.paa",
+			"TAEGear\data\Shen\JT12_RTO_Pack_Shen_co.paa"
 		};
 	};
 	class tae_jimothy_JT12 : tae_jetpack_JT12 {

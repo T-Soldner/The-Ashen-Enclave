@@ -21,9 +21,9 @@ private _sharedAmmo = [
 private _riflemanBackpacks = ["tae_modular_pack", "tae_modular_pack_female", "tae_modular_pack_engi", "tae_modular_pack_engi_female"];
 private _rules = [
 	[["phoenix"], ["tae_jetpack_JT12", "tae_jetpack_JT13", "tae_jetpack_MSEJT4", "tae_hondo_JT13",
-		"tae_stasik_JT12", "tae_jimothy_JT12", "tae_frenk_JT12", "tae_hades_JT12", "tae_edonn_JT13", "tae_andora_JT12"]],
+		"tae_stasik_JT12", "tae_jimothy_JT12", "tae_frenk_JT12", "tae_hades_JT12", "tae_shen_JT12", "tae_edonn_JT13", "tae_andora_JT12"]],
 	[["phoenix","communications"], ["tae_jetpack_JT12_LR", "tae_jetpack_JT13_LR", "tae_jetpack_MSEJT4_LR",
-		"tae_hondo_JT13_LR", "tae_stasik_JT12_LR", "tae_edonn_JT13_LR", "tae_andora_JT12_LR"]],
+		"tae_hondo_JT13_LR", "tae_stasik_JT12_LR", "tae_shen_JT12_LR", "tae_edonn_JT13_LR", "tae_andora_JT12_LR"]],
 	[["lancer"], ["tae_jetpack_Z4", "tae_jetpack_Z6", "tae_jetpack_Z12", "tae_nova_Z6"]],
 	[["phoenix"], ["knd_jetpacks_fuelCan"]],
 	[["lancer"], ["knd_jetpacks_fuelCan"]],
