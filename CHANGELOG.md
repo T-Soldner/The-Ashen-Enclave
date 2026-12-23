@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6.7 - December 22, 2026
+
+- Promotions no longer lock you out of standard or Nite Owl armor and helmets from earlier ranks. You can keep using saved loadouts with that gear in the specialization arsenal and select earlier ranks' wearable presets.
+
 ## 1.3.6.6 - December 22, 2026
 
 - Fixed automatic armor on join. Mission makers can disable it in Addon Options for fixed-loadout missions.

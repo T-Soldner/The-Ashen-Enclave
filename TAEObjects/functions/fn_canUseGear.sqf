@@ -10,7 +10,12 @@ if !("armor" in _parts || {"helmet" in _parts} ||
     {_variant in ["jt12","jt13","z6","z12","z4","msejt4"] && {_family != "jetpack"}}) exitWith {true};
 
 (_unit getVariable ["TAE_gearAccess",["fd",""]]) params ["_rank","_clan"];
-if (_family == "karr") exitWith {(_parts select (count _parts - 1)) == _rank};
+if (_family == "karr") exitWith {
+    // Keep saved loadouts usable after promotion without unlocking higher ranks.
+    private _ranks = ["fd","mr","ma","mm","mv"];
+    private _required = _ranks find (_parts select (count _parts - 1));
+    _required >= 0 && {_required <= (_ranks find _rank)}
+};
 if (_rank == "fd") exitWith {false};
 if (_family in ["acklay","rook","shyyyo"]) exitWith {_family == _clan};
 
