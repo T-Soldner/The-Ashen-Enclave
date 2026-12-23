@@ -16,10 +16,12 @@ if (_status == "") then {
 if !((_unit getVariable ["TAE_assignedSpecializations", 0]) isEqualTo _keys) then {
     _unit setVariable ["TAE_assignedSpecializations",_keys,true];
 };
-private _delivery = [_owner,_uid,_trained,_preset,_status];
+private _access = TAE_personnelAccess getOrDefault [_uid,["fd",""]];
+private _delivery = [_owner,_uid,_trained,_preset,_status,_access];
 if (_delivery isEqualTo (_unit getVariable ["TAE_personnelDelivery",[]])) exitWith {};
 _unit setVariable ["TAE_personnelDelivery",_delivery];
 private _target = if (_owner == 2) then {false} else {_owner};
+_unit setVariable ["TAE_gearAccess",_access,_target];
 _unit setVariable ["TAE_joinWearablePreset",_preset,_target];
 _unit setVariable ["TAE_trainedSpecializations",_trained,_target];
 _unit setVariable ["TAE_personnelStatus",_status,_target];

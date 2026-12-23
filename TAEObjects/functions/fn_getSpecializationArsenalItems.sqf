@@ -91,4 +91,4 @@ private _filtered = _full select {
 		}
 	}
 };
-_filtered + _engineerItems
+(_filtered + _engineerItems) select {[player,_x] call TAE_fnc_canUseGear}

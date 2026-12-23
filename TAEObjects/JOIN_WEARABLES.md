@@ -1,14 +1,8 @@
-# Automatic wearables for a test mission
+# Automatic wearables
 
-Enable once for the whole mission. Players do not need to opt in individually.
-At the end of the client starting-loadout setup, call:
-
-```sqf
-[player] call TAE_fnc_applyJoinWearable;
-```
-
-For a mission with no deferred loadout setup, put the call at the end of
-`initPlayerLocal.sqf`. Do not add it to the respawn script.
+No mission script is required. Under The Ashen Enclave in CBA Addon Options,
+disable Automatic armor on join before starting fixed-loadout missions.
+Existing join calls share the same once-per-session guard. Do not call on respawn.
 
 Put a private `join_wearables.json` beside the attendance database (normally
 `D:\TAEAttendance\data`). Replace the placeholders with verified SteamID64
@@ -22,11 +16,15 @@ string leaves that slot alone.
 }
 ```
 
-Install the updated attendance exporter and run the existing TAE modlist
-update. It packs both sets of mappings into `TAE_SpecializationAssignments.pbo`;
-the JSON stays private on the server and is read on each update.
+The private personnel exporter reads this mapping on refresh. See
+`attendance/SERVER_PERSONNEL.md` for the combined server setup.
 
-Unmapped players keep their starting kit. The hook only changes uniform, vest
+Confirmed Foundlings receive the complete Foundling kit and House Karr insignia
+once on join, even without a personal mapping. Only the updated exporter's
+explicit third access flag enables this; fallback FD access is not sufficient.
+Face and voice are unchanged. The JT-12 is issued without adding certifications.
+
+For other ranks, unmapped players keep their starting kit. The hook only changes uniform, vest
 and helmet, once per client mission. It attempts to restore the starting
 loadout if the replacement cannot carry the existing gear. Verify weapons,
 loaded ammo, backpack and container contents with test loadouts before wider use.

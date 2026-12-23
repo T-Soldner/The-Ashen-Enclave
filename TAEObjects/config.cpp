@@ -156,12 +156,15 @@ class CfgFunctions {
 			class aircraftViVCrateRequest {};
 			class getResupplyCrateClasses {};
 			class applyWearableLoadout {};
+			class joinWearableSettings { preInit = 1; };
 			class applyJoinWearable {};
+			class applyFoundlingKit {};
 			class fullHealPlayer {};
 			class initRestrictedArsenal {};
 			class getArsenalItems {};
 			class specializationCatalog {};
 			class getSpecializationArsenalItems {};
+			class canUseGear {};
 			class openSpecializationArsenal {};
 			class initSpecializations { postInit = 1; };
 			class installPersonnel {};
@@ -640,30 +643,37 @@ class CfgVehicles {
 				condition = "true";
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnAcklayArmor, "Put On Acklay's Armor")
+					condition = "[_player,'tae_acklay_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_acklay_armor','tae_acklay_helmet','tae_ls_grey_rangefinder','','tae_uniform_ls_mandalorian'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnStasikArmor, "Put On Stasik's Armor")
+					condition = "[_player,'tae_stasik_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_stasik_armor','tae_stasik_helmet','tgf_nvg_rangefinder_r','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnJimothyArmor, "Put On Jimothy's Armor")
+					condition = "[_player,'tae_jimothy_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_jimothy_armor','tae_jimothy_helmet','tae_jimothy_rangefinder','','tae_uniform_vau'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnFrenkArmor, "Put On Frenk's Armor")
+					condition = "[_player,'tae_frenk_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_frenk_armor','tae_frenk_helmet','tae_dark_grey_rangefinder','','tae_uniform_dark_green_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTowiArmor, "Put On Towi's Armor")
+					condition = "[_player,'tae_towi_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_towi_armor','tae_towi_helmet','tae_ls_grey_rangefinder','tae_facewear_ls_neck_lining','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnBingoArmor, "Put On Bingo's Armor")
+					condition = "[_player,'tae_bingo_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_bingo_armor','tae_bingo_helmet','tgf_nvg_rangefinder_r','tae_facewear_ls_neck_lining','tae_uniform_ls_mandalorian'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlArmor, "Put On Nite Owl's Armor")
+					condition = "[_player,'tae_acklay_niteowl_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_acklay_niteowl_armor','tae_acklay_niteowl_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
@@ -700,34 +710,42 @@ class CfgVehicles {
 				condition = "true";
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnRookArmor, "Put On Rook's Armor")
+					condition = "[_player,'tae_rook_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_rook_armor','tae_rook_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnRookNiteowlArmor, "Put On Rook's Niteowl Armor")
+					condition = "[_player,'tae_rook_niteowl_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_rook_niteowl_armor','tae_rook_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnHadesArmor, "Put On Hades' Armor")
+					condition = "[_player,'tae_hades_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_hades_armor','tae_hades_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnVarioArmor, "Put On Vario's Armor")
+					condition = "[_player,'tae_vario_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_vario_armor','tae_vario_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnAndoraArmor, "Put On Andora's Armor")
+					condition = "[_player,'tae_andora_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_andora_armor','tae_andora_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnGoostivoolArmor, "Put On Goostivool's Armor")
+					condition = "[_player,'tae_goostivool_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_goostivool_armor','tae_goostivool_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnShenArmor, "Put On Shen's Armor")
+					condition = "[_player,'tae_shen_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_shen_armor','tae_shen_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnKeiraArmor, "Put On Keira's Armor")
+					condition = "[_player,'tae_keira_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_keira_armor','tae_keira_helmet','tae_dark_grey_rangefinder','ls_glasses_scarf','tae_uniform_dark_red_female'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
@@ -753,64 +771,89 @@ class CfgVehicles {
 				displayName = "Helmet";
 				condition = "true";
 
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnFoundlingArmor, "Put On Foundling's Armor")
+					condition = "[_player,'tae_karr_armor_medium_fd'] call TAE_fnc_canUseGear";
+                    statement = "[_player,'tae_karr_armor_medium_fd','tae_karr_helmet_fd','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
+                };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnRecruitArmor, "Put On Mandalorian Recruit's Armor")
+					condition = "[_player,'tae_karr_armor_medium_mr'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_medium_mr','tae_karr_helmet_mr','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnApprenticeArmor, "Put On Mandalorian Apprentice's Armor")
+					condition = "[_player,'tae_karr_armor_medium_ma'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_medium_ma','tae_karr_helmet_ma','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnMandalorianArmor, "Put On Mandalorian's Armor")
+					condition = "[_player,'tae_karr_armor_medium_mm'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_medium_mm','tae_karr_helmet_mm','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnVeteranArmor, "Put On Mandalorian Veteran's Armor")
+					condition = "[_player,'tae_karr_armor_medium_mv'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_medium_mv','tae_karr_helmet_mv','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlFoundlingArmor, "Put On Nite Owl Foundling's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_fd'] call TAE_fnc_canUseGear";
+                    statement = "[_player,'tae_karr_armor_niteowl_fd','tae_karr_helmet_niteowl_fd','tgf_nvg_nite_owl_rangefinder','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
+                };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlRecruitArmor, "Put On Nite Owl Recruit's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_mr'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_niteowl_mr','tae_karr_helmet_niteowl_mr','tgf_nvg_nite_owl_rangefinder','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlApprenticeArmor, "Put On Nite Owl Apprentice's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_ma'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_niteowl_ma','tae_karr_helmet_niteowl_ma','tgf_nvg_nite_owl_rangefinder','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlMandalorianArmor, "Put On Nite Owl's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_mm'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_niteowl_mm','tae_karr_helmet_niteowl_mm','tgf_nvg_nite_owl_rangefinder','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNiteOwlVeteranArmor, "Put On Nite Owl Veteran's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_mv'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_karr_armor_niteowl_mv','tae_karr_helmet_niteowl_mv','tgf_nvg_nite_owl_rangefinder','','tae_uniform_grey_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnJunoArmor, "Put On Juno's Armor")
+					condition = "[_player,'tae_juno_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_juno_armor','tae_juno_helmet','tae_juno_rangefinder','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnGalaxyArmor, "Put On Galaxy's Armor")
+					condition = "[_player,'tae_galaxy_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_galaxy_armor','tae_galaxy_helmet','tgf_nvg_rangefinder_r','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnValeriaArmor, "Put On Valeria's Armor")
+					condition = "[_player,'tae_varen_niteowl_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_varen_niteowl_armor',headgear _player,'tae_dark_red_rangefinder','','tae_uniform_dark_red_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
                 TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNovaArmor, "Put On Nova's Armor")
+                    condition = "[_player,'tae_karr_armor_niteowl_ma'] call TAE_fnc_canUseGear && {[_player,'tae_nova_helmet'] call TAE_fnc_canUseGear}";
                     statement = "[_player,'tae_karr_armor_niteowl_ma','tae_nova_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_white_female'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnNoxArmor, "Put On Nox's Armor")
+					condition = "[_player,'tae_nox_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_nox_armor','tae_nox_helmet','','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTrimmArmor, "Put On Trimm Kell's Armor")
+					condition = "[_player,'tae_trimm_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_trimm_armor','tae_trimm_helmet','tgf_nvg_boba','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnShogunHelmet, "Put On Shogun's Gunslinger Veteran Helmet")
-					statement = "if (local _player) then {removeHeadgear _player; _player addHeadgear 'tae_shogun_helmet'};";
+					condition = "[_player,'tae_shogun_helmet'] call TAE_fnc_canUseGear";
+					statement = "if (local _player && {[_player,'tae_shogun_helmet'] call TAE_fnc_canUseGear}) then {removeHeadgear _player; _player addHeadgear 'tae_shogun_helmet'};";
 				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnFadeArmor, "Put On Fade's Armor")
+					condition = "[_player,'tae_fade_armor'] call TAE_fnc_canUseGear";
 					statement = "[_player,'tae_fade_armor','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
 				};
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnSamanthaArmor, "Put On Samantha Kell's Armor")
+					condition = "[_player,'tae_karr_armor_niteowl_ma'] call TAE_fnc_canUseGear && {[_player,'tae_samantha_helmet'] call TAE_fnc_canUseGear}";
                     statement = "[_player,'tae_karr_armor_niteowl_ma','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
@@ -838,6 +881,7 @@ class CfgVehicles {
 				condition = "true";
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnHondoArmor, "Put On Hondo's Armor")
+					condition = "[_player,'tae_hondo_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_hondo_armor','tae_hondo_helmet','','','tae_uniform_forgemaster_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
@@ -869,6 +913,7 @@ class CfgVehicles {
 				condition = "true";
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnEdonnArmor, "Put On Edonn's Armor")
+					condition = "[_player,'tae_edonn_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_edonn_armor','tae_edonn_helmet','tgf_nvg_circuit','','tae_uniform_ls_mandalorian'] call TAE_fnc_applyWearableLoadout";
                 };
 			};
@@ -896,10 +941,12 @@ class CfgVehicles {
 				condition = "true";
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTekaArmor, "Put On Teka's Armor")
+					condition = "[_player,'tae_teka_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_teka_armor','tae_teka_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnShyyyoArmor, "Put On Shyyyo's Armor")
+					condition = "[_player,'tae_shyyyo_recon_armor'] call TAE_fnc_canUseGear";
                     statement = "[_player,'tae_shyyyo_recon_armor','tae_shyyyo_helmet','','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 			};

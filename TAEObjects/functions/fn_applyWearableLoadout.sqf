@@ -12,6 +12,8 @@ if (!local _unit) exitWith {
 	_this remoteExecCall ["TAE_fnc_applyWearableLoadout", _unit];
 };
 
+if !([_unit,_vest] call TAE_fnc_canUseGear && {[_unit,_helmet] call TAE_fnc_canUseGear}) exitWith {};
+
 if (_uniform != "") then {
 	removeUniform _unit;
 	_unit forceAddUniform _uniform;

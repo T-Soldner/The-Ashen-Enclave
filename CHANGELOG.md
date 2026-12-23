@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.6.6 - December 22, 2026
+
+- Fixed automatic armor on join. Mission makers can disable it in Addon Options for fixed-loadout missions.
+- Added a Foundling starter kit with a WESTAR carbine and pistol, JT-12 jetpack, medical supplies and House Karr insignia. It equips once on join and preserves your character's face.
+- Added standard and Nite Owl Foundling armor presets to the Freelancer locker.
+- The specialization arsenal and wearable presets now show armor and helmets based on your rank, clan and personal assignments.
+- Personal jetpacks are now restricted to their owners and still require the appropriate specialization.
+- NVGs and rangefinders remain available to everyone, including personal variants.
+- Carrying a backpack on your chest now blocks alternate running.
+
 ## 1.3.6.5 - December 22, 2026
 
 - Added Fade's custom armor to the arsenal and his wearable preset. Textures by Jimbo.

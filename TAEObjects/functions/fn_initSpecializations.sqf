@@ -3,6 +3,7 @@ if (isServer) then {
     TAE_specializationCertifications = createHashMap;
     TAE_personnelDefaults = createHashMap;
     TAE_personnelWearables = createHashMap;
+    TAE_personnelAccess = createHashMap;
     TAE_personnelStatus = "Waiting for personnel data";
     if (isClass (configFile >> "CfgPatches" >> "TAEPersonnel")) then {
         call TAEPersonnel_fnc_refresh;
@@ -34,6 +35,10 @@ if (isServer) then {
 };
 
 if (hasInterface) then {
+    // Wait through briefing, then give the mission's starting loadout time to settle.
+    [{time > 0 && {!isNull player} && {local player} && {alive player}}, {
+        [{_this call TAE_fnc_applyJoinWearable}, [player], 2] call CBA_fnc_waitAndExecute;
+    }] call CBA_fnc_waitUntilAndExecute;
 	[{
 		if (isNull player || {!alive player}) exitWith {};
 		private _keys = player getVariable ["TAE_assignedSpecializations", []];
