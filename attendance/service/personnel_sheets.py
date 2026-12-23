@@ -17,17 +17,20 @@ TRAINING_ARCHIVE_ID = 1483591832
 TRAINING_ARCHIVE_TITLE = "Archived Specializations"
 WC, RM = 1477486340080799938, 1477486340080799946
 LEGACY_SPECS = [key for key in policy.SPECIALIZATIONS if key != "tech"]
-TRACKER_SPECS = {key: value[:2] for key, value in policy.SPECIALIZATIONS.items() if key not in policy.PILOTS}
+TRACKER_SPECS = {key: value[:2] for key, value in policy.SPECIALIZATIONS.items()
+                 if key not in policy.PILOTS and key != "rifleman"}
 TRACKER_SPECS["pilot"] = ("Pilot", policy.SPECIALIZATIONS["dropship"][1])
 SPECS = list(TRACKER_SPECS)
 LEGACY_HEADERS = ["Member","Group","Primary points"] + [policy.SPECIALIZATIONS[key][0] for key in LEGACY_SPECS] + ["Last trainer","Updated UTC"]
 HEADERS = ["Member","Group","Primary points"] + [name for name, _ in TRACKER_SPECS.values()] + ["Last trainer","Updated UTC"]
 SPEC_END = 3 + len(SPECS)
-PRE_TECH_HEADERS = [name for name in HEADERS if name != "Tech"]
+EQUIPMENT_INDEX = HEADERS.index("Tech")
+OLD_HEADERS = HEADERS[:EQUIPMENT_INDEX] + ["Standard Equipment"] + HEADERS[EQUIPMENT_INDEX:]
+PRE_TECH_HEADERS = [name for name in OLD_HEADERS if name != "Tech"]
 
 
 def tracker_specs(keys):
-    return (keys - policy.PILOTS) | ({"pilot"} if keys & policy.PILOTS else set())
+    return policy.training_editor_keys(keys)
 
 
 def digest(plans):
@@ -131,8 +134,8 @@ def read(google,cell_range):
                     {"valueRenderOption":"FORMULA"}).get("values",[])
 
 
-def training_range(title):
-    return "'" + title.replace("'","''") + "'!A1:U1000"
+def training_range(title, width=len(HEADERS)):
+    return "'" + title.replace("'","''") + "'!A1:" + chr(64 + width) + "1000"
 
 
 def cell(values,row,col):
@@ -291,11 +294,14 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
     if len(rows) > 1000:
         raise ValueError("Training tracker exceeds its safe capacity.")
     before = read(google,training_range(tab_title)) if tab_exists else []
+    if before and before[0][-1:] == ["Last trainer"]:
+        # Include the timestamp column when reading the previous 21-column layout.
+        before = read(google,training_range(tab_title, len(OLD_HEADERS)))
     existing_headers = [{"SUAS": "Droidsmith", "Rifleman": "Standard Equipment"}.get(name, name) for name in before[0]] if before else []
-    if tab_exists and existing_headers not in (HEADERS, LEGACY_HEADERS, PRE_TECH_HEADERS):
+    if tab_exists and existing_headers not in (HEADERS, OLD_HEADERS, LEGACY_HEADERS, PRE_TECH_HEADERS):
         raise ValueError("Managed specialization tracker headers differ; no legacy or unknown tab will be overwritten.")
     requests = [] if tab_exists else [{"addSheet":{"properties":{"sheetId":sheet_id,"title":tab_title,
-        "gridProperties":{"rowCount":1000,"columnCount":21,"frozenRowCount":1,"frozenColumnCount":1,"hideGridlines":True}}}}]
+        "gridProperties":{"rowCount":1000,"columnCount":len(HEADERS),"frozenRowCount":1,"frozenColumnCount":1,"hideGridlines":True}}}}]
     native_rows = []
     for index,row in enumerate(rows):
         cells = []
@@ -317,7 +323,7 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
                 item["note"] = "Primary (yellow)" if index and formats[index-1][col-3] == "primary" else "Certified (green)" if index and formats[index-1][col-3] else f"Primary cost: {TRACKER_SPECS[SPECS[col-3]][1]}"
             cells.append(item)
         native_rows.append({"values":cells})
-    requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":21},
+    requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":max(len(HEADERS),len(existing_headers))},
                    "rows":native_rows,"fields":"userEnteredValue,userEnteredFormat,note"}}]
     if not tab_exists or before[0] != HEADERS:
         for begin,end,width in [(0,1,240),(1,2,120),(2,3,90),(3,SPEC_END,125),(SPEC_END,len(HEADERS),230)]:
@@ -365,6 +371,13 @@ def legacy_header_recovery(plan,previous):
             "37,2" not in plan["before"] and plan["before"] == {key:value for key,value in old.items() if key != "37,2"})
 
 
+def equipment_column_removed(plan, previous):
+    old = previous["after"]
+    if plan["kind"] != "training" or not old or old[0] != OLD_HEADERS:
+        return False
+    return plan["before"] == [row[:EQUIPMENT_INDEX] + row[EQUIPMENT_INDEX+1:] for row in old]
+
+
 def apply(db,google,plans,initialize=False,*,reconcile=None):
     if not google.writable:
         raise ValueError("Sheet writes disabled.")
@@ -380,7 +393,8 @@ def apply(db,google,plans,initialize=False,*,reconcile=None):
             if old[0] != "complete" and plan["before"] != previous["after"] and not recovery:
                 raise ValueError("Earlier Sheet result is uncertain; inspect its receipt before retrying.")
             reviewed = reconcile is not None and initialize and plan["kind"] in {"roster","training"}
-            if old[0] == "complete" and plan["before"] != previous["after"] and not recovery and not reviewed:
+            if (old[0] == "complete" and plan["before"] != previous["after"] and not recovery
+                    and not reviewed and not equipment_column_removed(plan,previous)):
                 raise ValueError("Managed Sheet cells were manually changed; reconcile before overwriting.")
     # Both plans are validated before either one is written.
     requests = [request for plan in plans for request in plan["requests"]]

@@ -500,7 +500,7 @@ class SheetTests(unittest.TestCase):
                 self.assertEqual(build.call_args_list[0].args[-1],title)
 
     def test_training_range_quotes_apostrophes(self):
-        self.assertEqual(sheets.training_range("Unit's Qualifications"),"'Unit''s Qualifications'!A1:U1000")
+        self.assertEqual(sheets.training_range("Unit's Qualifications"),"'Unit''s Qualifications'!A1:T1000")
 
     def test_same_title_wrong_id_is_not_adopted(self):
         metadata = {"sheets":[
@@ -703,8 +703,9 @@ class SheetTests(unittest.TestCase):
         old_headers = [old_names.get(name, name) for name in sheets.LEGACY_HEADERS]
         with patch.object(sheets,"read",return_value=[old_headers]):
             plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Pilot Name","roles":set()}],True)
-        self.assertEqual(len(plan["after"][0]),21)
-        for name in ("Tech", "Standard Equipment", "Droidsmith"):
+        self.assertEqual(len(plan["after"][0]),20)
+        self.assertNotIn("Standard Equipment",plan["after"][0])
+        for name in ("Tech", "Droidsmith"):
             self.assertIn(name, plan["after"][0])
         self.assertIn("Pilot",plan["after"][0])
         self.assertNotIn("Dropship Pilot",plan["after"][0])
@@ -714,6 +715,14 @@ class SheetTests(unittest.TestCase):
         for request in plan["requests"]:
             if "updateCells" in request:
                 self.assertEqual(request["updateCells"]["range"]["sheetId"],sheets.TRAINING_ID)
+
+    def test_equipment_migration_rejects_other_edits(self):
+        self.assertEqual(sheets.tracker_specs({"rifleman","tech"}),{"tech"})
+        old = {"after":[sheets.OLD_HEADERS, ["A"] + [""]*15 + ["X","X","","B","date"]]}
+        plan = {"kind":"training","before":[sheets.HEADERS, ["A"] + [""]*15 + ["X","","B","date"]]}
+        self.assertTrue(sheets.equipment_column_removed(plan,old))
+        plan["before"][1][16] = ""
+        self.assertFalse(sheets.equipment_column_removed(plan,old))
 
     def test_training_primary_yellow_certified_green(self):
         db = sqlite3.connect(":memory:")
