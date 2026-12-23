@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6.10 - December 23, 2026
+
+- Updated the red markings on Fade's War Chief armor and bracers.
+
 ## 1.3.6.9 - December 23, 2026
 
 - Added three purple hearts to each side of Samantha's chest armor to match her helmet.
