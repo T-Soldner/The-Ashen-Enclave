@@ -171,6 +171,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             self.preview_task = None
             self.link_task = None
             self.workshop_task = None
+            self.status_task = None
 
         async def setup_hook(self):
             self.add_view(ticket_open_view())
@@ -201,6 +202,9 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             await self.tree.sync(guild=guild)
             if enable_live_workflow:
                 import workshop_news
+                import server_status
+                self.status_task = asyncio.create_task(server_status.watch(
+                    self, guild_id, promotions.ANNOUNCEMENTS_CHANNEL))
                 self.workshop_task = asyncio.create_task(workshop_news.watch(
                     self, store.path, guild_id, promotions.ANNOUNCEMENTS_CHANNEL))
             if personnel_dir:
@@ -273,7 +277,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     await self.link_task
                 except asyncio.CancelledError:
                     pass
-            for task in (self.automatic_task, self.preview_task, self.personnel_task, self.workshop_task):
+            for task in (self.automatic_task, self.preview_task, self.personnel_task, self.workshop_task, self.status_task):
                 if task:
                     task.cancel()
                     try:
