@@ -3,6 +3,8 @@ param(
     [ValidateSet('Preview','Prepare','Release','Publish')]
     [string]$Action = 'Preview',
     [string[]]$Notes,
+    [ValidateSet('Major','Feature','Content','Revision')]
+    [string]$Bump,
     [string]$Approval,
     [string]$ArmaRoot = 'C:\Program Files (x86)\Steam\steamapps\common\Arma 3',
     [string]$Tools = 'D:\SteamLibrary\steamapps\common\Arma 3 Tools'
@@ -72,12 +74,19 @@ $logPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
 $log = [IO.File]::ReadAllText($logPath)
 $version = CurrentVersion $log
 $branch = GitRun branch --show-current
+if ($Bump -and !$Notes) { throw 'Use -Bump only with new -Notes.' }
 if ($Notes) {
+    if (!$Bump) { throw 'Choose -Bump Major, Feature, Content or Revision for new notes. See AGENTS.md.' }
     if ($Action -notin 'Preview','Prepare' -or $branch -ne 'dev') { throw 'New notes require Preview or Prepare on dev.' }
     if ($version -ne (CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl))) {
         throw 'A release is already pending. Edit the current changelog entry instead.'
     }
-    $version = [version]::new($version.Major,$version.Minor,$version.Build,($version.Revision+1))
+    $version = switch ($Bump) {
+        'Major'    { [version]::new(($version.Major+1),0,0,0) }
+        'Feature'  { [version]::new($version.Major,($version.Minor+1),0,0) }
+        'Content'  { [version]::new($version.Major,$version.Minor,($version.Build+1),0) }
+        'Revision' { [version]::new($version.Major,$version.Minor,$version.Build,($version.Revision+1)) }
+    }
     $date = (Get-Date).ToString('MMMM d, yyyy',[Globalization.CultureInfo]::InvariantCulture)
     $bullets = foreach ($note in $Notes) {
         if (!$note.Trim() -or $note -match '[\r\n]') { throw 'Provide one non-empty line per change.' }
@@ -108,7 +117,7 @@ if ($Action -in 'Preview','Prepare') {
     if ($Action -eq 'Preview') { return }
     if ($branch -ne 'dev') { throw 'Prepare on dev.' }
     if ($version -le (CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl))) {
-        throw 'No newer version. Supply -Notes to start the next release.'
+        throw 'No newer version. Supply -Notes and -Bump to start the next release.'
     }
     if ($stale) { GameClosed }
     if ($Notes) {

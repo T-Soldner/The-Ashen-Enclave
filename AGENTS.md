@@ -43,6 +43,18 @@
 
 # Patch and Release Notes
 
+- Use Major.Feature.Content.Revision for Workshop versions. Choose the highest
+  applicable level across all player-facing changes since the last release.
+  Pass that level as -Bump with new -Notes in Workshop-Release.ps1. Reset all
+  lower fields to zero; never renumber published releases.
+  - Major: fundamental mod overhaul or complete restructuring.
+  - Feature: major new gameplay system or framework.
+  - Content: new factions, substantial content additions, framework migrations
+    or specialization reworks. From 1.3.6.14 this yields 1.3.7.0.
+  - Revision: fixes, balance tweaks or individual custom gear updates.
+  Bot-only changes do not advance the mod version. Reuse the selected version
+  when re-preparing an existing entry; omit both -Notes and -Bump.
+
 - Use Workshop-Release.ps1 for TAE Workshop releases. Prepare locally first.
   Only run Release when the user requests a Git release to dev and main.
   Show the exact serialized notes and target before asking for separate,

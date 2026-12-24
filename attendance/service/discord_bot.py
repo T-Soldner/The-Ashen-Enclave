@@ -170,6 +170,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             self.personnel_task = None
             self.preview_task = None
             self.link_task = None
+            self.workshop_task = None
 
         async def setup_hook(self):
             self.add_view(ticket_open_view())
@@ -198,6 +199,10 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     raise ValueError("Operation-planning channel must be a text channel in the configured server.")
                 transport.channels["planning"] = channel
             await self.tree.sync(guild=guild)
+            if enable_live_workflow:
+                import workshop_news
+                self.workshop_task = asyncio.create_task(workshop_news.watch(
+                    self, store.path, guild_id, promotions.ANNOUNCEMENTS_CHANNEL))
             if personnel_dir:
                 self.personnel_task = asyncio.create_task(self.export_personnel())
             print("Attendance commands registered for the configured server. " + ("LIVE workflow enabled." if enable_live_workflow else "PREVIEW mode."), flush=True)
@@ -268,7 +273,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                     await self.link_task
                 except asyncio.CancelledError:
                     pass
-            for task in (self.automatic_task, self.preview_task, self.personnel_task):
+            for task in (self.automatic_task, self.preview_task, self.personnel_task, self.workshop_task):
                 if task:
                     task.cancel()
                     try:
