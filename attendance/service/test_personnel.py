@@ -712,6 +712,11 @@ class SheetTests(unittest.TestCase):
         self.assertEqual(set(sheets.EQUIPMENT), set(sheets.TRACKER_SPECS))
         writes = [r["updateCells"] for r in updated["requests"] if "updateCells" in r]
         self.assertEqual(writes[-1]["range"]["startRowIndex"], 7)
+        header, member = (r["values"] for r in writes[-1]["rows"][:2])
+        self.assertEqual(header[0]["userEnteredFormat"]["textFormat"]["foregroundColor"]["red"], 243/255)
+        self.assertEqual(member[0]["userEnteredFormat"]["backgroundColor"]["red"], 37/255)
+        self.assertEqual(member[sheets.HEADERS.index("Pilot")]["userEnteredFormat"]["backgroundColor"],
+                         {"red":1,"green":.9,"blue":.3})
         self.assertEqual(writes[-1]["rows"][0]["values"][16]["userEnteredValue"]["stringValue"], "Tech\n4 pts")
         self.assertEqual(len(plan["after"][0]),20)
         self.assertNotIn("Standard Equipment",plan["after"][0])

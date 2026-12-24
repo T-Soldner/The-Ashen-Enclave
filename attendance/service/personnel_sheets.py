@@ -388,14 +388,18 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
                     fmt["backgroundColor"] = {"red":1,"green":.9,"blue":.3} if mark == "primary" else {"red":.72,"green":.9,"blue":.68}
             item = {"userEnteredValue":{"numberValue":value} if isinstance(value,int) else {"stringValue":value},"userEnteredFormat":fmt}
             if offset:
-                line = {"style":"SOLID", "color":{"red":.81,"green":.85,"blue":.87}}
+                line = {"style":"SOLID", "color":{"red":98/255,"green":84/255,"blue":57/255}}
                 fmt["borders"] = dict.fromkeys(("top","bottom","left","right"), line)
                 if not index:
-                    fmt["backgroundColor"] = {"red":.13,"green":.23,"blue":.27}
+                    fmt["backgroundColor"] = dict.fromkeys(("red","green","blue"), 7/255)
+                    fmt["textFormat"]["foregroundColor"] = {"red":243/255,"green":197/255,"blue":77/255}
                     fmt["horizontalAlignment"] = "CENTER"
                 else:
-                    fmt.setdefault("backgroundColor", {"red":.92,"green":.95,"blue":.96} if index % 2 else
-                                   {"red":1,"green":1,"blue":1})
+                    highlighted = "backgroundColor" in fmt or (col == 2 and value > 10)
+                    fmt["textFormat"]["foregroundColor"] = (
+                        dict.fromkeys(("red","green","blue"), 16/255) if highlighted else
+                        {"red":245/255,"green":243/255,"blue":237/255})
+                    fmt.setdefault("backgroundColor", dict.fromkeys(("red","green","blue"), (37 if index % 2 else 48)/255))
                     if col == 2:
                         fmt["horizontalAlignment"] = "CENTER"
             if index and col == 2 and value > 10:
