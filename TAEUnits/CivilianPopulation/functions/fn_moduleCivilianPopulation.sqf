@@ -27,9 +27,10 @@ _logic setVariable ["TAE_populationStarted", true];
     private _vehicles = [];
     diag_log format ["[TAE] Civilian population: requested %1 pedestrians, %2 vehicles; available vehicle classes: %3.", _count, _vehicleCount, _vehiclePool];
 
+    private _class = "TAE_Unit_Civilian_Random";
     // Bounded rejection sampling: never substitute an unsafe out-of-area point.
     private _sample = {
-        params ["_nearIcon", ["_driving", false], ["_tries", 60]];
+        params ["_nearIcon", ["_driving", false], ["_tries", 60], ["_model", ""]];
         private _result = [];
         for "_attempt" from 1 to _tries do {
             if (_result isNotEqualTo []) exitWith {};
@@ -48,10 +49,18 @@ _logic setVariable ["TAE_populationStarted", true];
             private _pos = [(_center # 0) + _x * cos _angle + _y * sin _angle,
                 (_center # 1) - _x * sin _angle + _y * cos _angle, 0];
             if (_pos inArea _area && {!surfaceIsWater _pos}) then {
-                private _safe = _pos isFlatEmpty [if (_driving) then {2} else {1}, -1, 0.5, 2, 0, false];
-                if (_safe isNotEqualTo [] && {_safe inArea _area} &&
-                    {(_vehicles findIf {_x distance2D _safe < 12}) < 0} &&
-                    {(_units findIf {_x distance2D _safe < (if (_driving) then {8} else {2})}) < 0}) exitWith {
+                // At spawn, let the engine search around obstructions using the actual model.
+                // Patrol waypoints use cheaper point tests.
+                private _safe = if (_model != "" && {(_attempt mod 4) == 0}) then {
+                    _pos findEmptyPosition [0, 10, _model]
+                } else {
+                    _pos isFlatEmpty [if (_driving) then {2} else {0.5}, -1, 0.5, if (_driving) then {2} else {1}, 0, false]
+                };
+                if (_safe isNotEqualTo [] && {_safe inArea _area} && {!surfaceIsWater _safe} &&
+                    {((surfaceNormal _safe) # 2) > 0.88} &&
+                    {(_vehicles findIf {_x distance2D _safe < ((_x getVariable ["TAE_populationRadius", 2]) + 1)}) < 0} &&
+                    {(_units findIf {_x distance2D _safe < (if (_driving) then {4} else {1.5})}) < 0} &&
+                    {_model == "" || {_driving} || {(_safe nearEntities ["Man", 1.5]) isEqualTo []}}) exitWith {
                     _result = [_safe # 0, _safe # 1, 0];
                 };
             };
@@ -60,10 +69,9 @@ _logic setVariable ["TAE_populationStarted", true];
     };
 
     private _sampleSpawn = {
-        params ["_driving"];
-        private _pos = [true, _driving] call _sample;
+        private _pos = [true, false, 12, _class] call _sample;
         if (_pos isEqualTo []) then {
-            _pos = [false, _driving] call _sample;
+            _pos = [false, false, 108, _class] call _sample;
         };
         _pos
     };
@@ -79,12 +87,23 @@ _logic setVariable ["TAE_populationStarted", true];
     if (_vehicleCount > 0) then {
         {
             private _road = _x;
-            if (_road inArea _area && {!surfaceIsWater _road}) then {
+            private _point = getPosATL _road;
+            if (_point inArea _area && {!surfaceIsWater _point}) then {
                 private _links = roadsConnectedTo _road;
                 if (_links isNotEqualTo []) then {
-                    private _point = getPosATL _road;
                     _point set [2, 0];
                     _roads pushBack [_point, _road getDir (_links # 0)];
+                    {
+                        private _end = getPosATL _x;
+                        // Only sample each interior road segment once.
+                        if ((_end # 0) > (_point # 0) || {(_end # 0) == (_point # 0) && {(_end # 1) > (_point # 1)}}) then {
+                            private _mid = _point vectorAdd ((_end vectorDiff _point) vectorMultiply 0.5);
+                            _mid set [2, 0];
+                            if (_mid inArea _area && {isOnRoad _mid} && {!surfaceIsWater _mid}) then {
+                                _roads pushBack [_mid, _road getDir _x];
+                            };
+                        };
+                    } forEach _links;
                 };
             };
         } forEach (_center nearRoads (sqrt (_a*_a + _b*_b)));
@@ -93,15 +112,15 @@ _logic setVariable ["TAE_populationStarted", true];
     // All modules share the server's live vehicles, including overlapping areas.
     private _clear = {
         params ["_pos", "_radius", ["_ignore", objNull]];
-        if !(_pos inArea _area) exitWith {false};
+        if (!(_pos inArea _area) || {surfaceIsWater _pos}) exitWith {false};
         if (([0,90,180,270] findIf {!((_pos getPos [_radius, _x]) inArea _area)}) >= 0) exitWith {false};
-        if ((_pos isFlatEmpty [_radius, -1, 0.35, _radius, 0, false, _ignore]) isEqualTo []) exitWith {false};
+        if ((_pos isFlatEmpty [_radius, -1, 0.35, _radius min 2, 0, false, _ignore]) isEqualTo []) exitWith {false};
         ((_pos nearEntities [["LandVehicle","Air","Ship","Man"], _radius + 15]) findIf {
             _x != _ignore && {_x distance2D _pos < _radius + (_x getVariable ["TAE_populationRadius", 2]) + 1}
         }) < 0
     };
     private _vehicleSite = {
-        params ["_radius"];
+        params ["_radius", "_type"];
         private _site = [];
         private _start = floor random (count _roads);
         for "_j" from 0 to ((count _roads min 48) - 1) do {
@@ -109,18 +128,17 @@ _logic setVariable ["TAE_populationStarted", true];
             if ([_candidate # 0, _radius] call _clear) exitWith {_site = _candidate};
         };
         if (_site isNotEqualTo []) exitWith {_site};
-        for "_j" from 1 to 24 do {
-            private _pos = [false, true, 1] call _sample;
+        for "_j" from 1 to 32 do {
+            private _pos = [false, true, 4, _type] call _sample;
             if (_pos isNotEqualTo [] && {[_pos, _radius] call _clear}) exitWith {_site = [_pos, _angle]};
         };
         _site
     };
 
-    private _class = "TAE_Unit_Civilian_Random";
     private _spawnVehicle = {
         params ["_type"];
         private _radius = ((sizeOf _type) * 0.45) max 2;
-        private _site = [_radius] call _vehicleSite;
+        private _site = [_radius, _type] call _vehicleSite;
         if (_site isEqualTo []) exitWith {["vehiclePlacement"] call _failed; false};
         _site params ["_pos","_dir"];
         private _vehicle = createVehicle [_type, _pos, [], 0, "NONE"];
@@ -181,14 +199,14 @@ _logic setVariable ["TAE_populationStarted", true];
         if (isNull _logic) exitWith {};
         if (_vehiclePool isEqualTo []) exitWith {["noVehicleClasses"] call _failed};
         private _choices = +_vehiclePool;
-        for "_try" from 1 to (3 min count _choices) do {
+        for "_try" from 1 to (count _choices) do {
             if ([_choices deleteAt (floor random count _choices)] call _spawnVehicle) exitWith {};
         };
     };
     private _footCount = 0;
     for "_i" from 1 to _count do {
         if (isNull _logic) exitWith {};
-        private _pos = [false] call _sampleSpawn;
+        private _pos = call _sampleSpawn;
         if (_pos isEqualTo []) then {["footPlacement"] call _failed} else {
             private _group = grpNull;
             private _unit = objNull;
@@ -205,9 +223,14 @@ _logic setVariable ["TAE_populationStarted", true];
                 _group setBehaviourStrong "SAFE";
                 _group setSpeedMode "LIMITED";
                 _group setCombatMode "BLUE";
-                _groups pushBack _group;
             };
-            if !(_unit inArea _area) then {deleteVehicle _unit; ["footRelocated"] call _failed; continue};
+            if (!(_unit inArea _area) || {surfaceIsWater (getPosATL _unit)}) then {
+                deleteVehicle _unit;
+                if (!isNull _group) then {deleteGroup _group};
+                ["footRelocated"] call _failed;
+                continue
+            };
+            if (!isNull _group) then {_groups pushBack _group};
             _unit forceWalk true;
             _units pushBack _unit;
             // Unit, route, active waypoint, destination, departure time, deadline.

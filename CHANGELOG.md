@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.6.15 - December 24, 2026
+
+- Fixed an error that could prevent both pedestrians and vehicles from spawning in civilian population areas with traffic enabled.
+- Pedestrians now search a wider area for open space, helping crowded locations reach their configured population.
+- Civilian vehicles now check more spots along roads and try other vehicle models when space is tight.
+
 ## 1.3.6.14 - December 24, 2026
 
 - Moved the MS-EJT4, MS-EJT4 LR and Z-4 to Centurios. All TAE jetpacks now share the same flight performance and 250 storage capacity. LR radios and Lancer rockets remain specific to their variants.
