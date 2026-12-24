@@ -1,22 +1,10 @@
 #include "arsenal_macros.hpp"
 
-#define TAE_EJT4_FLIGHT \
-	jen_jetpacks_core_isJetpack = 1; \
-	jen_jetpacks_core_acceleration = 1.71; \
-	jen_jetpacks_core_drag = 5.5; \
-	jen_jetpacks_core_fuelCoef = 1.25; \
-	jen_jetpacks_core_heatCoef = 0.75; \
-	jen_jetpacks_core_coolCoef = 0.5; \
-	jen_jetpacks_core_ascensionCoef = 0.9; \
-	jen_jetpacks_core_jumpCoef = 1; \
-	jen_jetpacks_core_fuelCapacity = 220; \
-	jen_jetpacks_core_strafeCoef = 0.45;
-
 class CfgPatches {
 	class TAEGear_Backpacks {
 		addonRootClass = "TAEGear";
 		requiredVersion = 1.60;
-		requiredAddons[] = { "jen_jetpacks_core", "jen_jetpacks_compat_ace", "cjetpack_main", "ace_interact_menu", "knd_jetpacks", "knd_rotarycanon", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
+		requiredAddons[] = { "jen_jetpacks_core", "jen_jetpacks_compat_ace", "cjetpack_main", "ace_interact_menu", "knd_jetpacks", "knd_rotarycanon", "knd_gadgets_core", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
 		units[] = { 
 			"tae_jetpack_Z6",
 			"tae_jetpack_z12",
@@ -47,6 +35,12 @@ class CfgPatches {
 };
 
 class CfgFunctions {
+	// Replace only KND's Rancor callback; keep its fired dispatcher and repair events.
+	class knd {
+		class Functions {
+			class rancorEH { file = "TAEGear\Backpacks\functions\fn_rancorFired.sqf"; };
+		};
+	};
 	class TAE {
 		class JetpackFuel {
 			file = "TAEGear\Backpacks\functions";
@@ -56,51 +50,11 @@ class CfgFunctions {
 			class initCenturiosFuelHud { postInit = 1; };
 			class initCenturiosChestpackLimit { postInit = 1; };
 			class initCenturiosHwfCompat { postInit = 1; };
+			class initRancorCable { postInit = 1; };
 			class initAlternativeRunLimit { postInit = 1; };
 		};
 	};
 };
-
-/*Config parameters of note:
-jen_jetpacks_core_isJetpack
-Determines whether the backpack is a jetpack or not
-
-jen_jetpacks_core_acceleration
-Determines how much acceleration the jetpack can output front, sideways, and backwards.
-
-jen_jetpacks_core_drag
-Coefficient for air resistance (drag). 
-
-jen_jetpacks_core_fuelCoef
-How quickly the jetpack drains fuel.
-
-jen_jetpacks_core_fuelCapacity
-The maximum fuel capacity of the jetpack.
-
-jen_jetpacks_core_heatCoef
-How quickly the jetpack heats up.
-
-jen_jetpacks_core_coolCoef
-How quickly the jetpack cools down when turned off.
-
-jen_jetpacks_core_ascensionCoef
-Coefficient for going up with spacebar (by default). 
-
-jen_jetpacks_core_jumpCoef
-How powerful the initial "hop" on activation is.
-
-jen_jetpacks_core_strafeCoef
-Coefficient for left-right controls. 0 = no strafing, 0.5 = strafe half as fast as you go forward, 1 = strafe just as fast as you go forward
-
-jen_jetpacks_core_particlePoints[]
-An array that contains the names of named points in the backpack model's memory LOD where flames come out.
-Not useful without doing our own P3Ds
-
-jen_jetpacks_core_isFuelCan
-Determines whether a misc item is a fuel container or not
-
-jen_jetpacks_core_fuelCanSize
-Determines the size of the fuel can in Magical Fuel Units (corresponds to jetpack fuel capacity numbers)*/
 
 class XtdGearModels {
 	class CfgVehicles {
@@ -294,19 +248,17 @@ class CfgVehicles {
 		};
 	};
 	class Bag_Base;
-	class KND_RotaryBackpack;
 	class tae_jetpack : Bag_Base {
 		scope = 1;
 		displayName = "TAE base";
 		picture = "\knd_jetpacks\data\JT12_icon_co.paa";
-		maximumload = 240;
+		maximumload = 250;
 		mass = 60;
-		jen_jetpacks_core_isJetpack = 1;
+		jen_jetpacks_core_isJetpack = 0;
 	};
 	
 	// Base Jetpacks
 	class tae_jetpack_centurios_base : tae_jetpack {
-		jen_jetpacks_core_isJetpack = 0;
 		CJETPACK_isJetpack = 1;
 		CJETPACK_fuelCapacityCoef = 0.1;
 		CJETPACK_heatTimeCoef = 0.5;
@@ -319,7 +271,6 @@ class CfgVehicles {
 		model = "\knd_jetpacks\data\jt13\jt13.p3d";
 		hiddenselections[] = {"camo1"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\jt13\camo1_co.paa"};
-		maximumload = 200;
 	};
 	class tae_jetpack_JT13_LR : tae_jetpack_JT13 {
 		displayName = "JT-13 LR Jetpack";
@@ -345,7 +296,6 @@ class CfgVehicles {
 		CJETPACK_nozzleOffsetRight[] = {0.03, 0, 0};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"\knd_jetpacks\data\jt12\rocket_co.paa","\knd_jetpacks\data\jt12\pack_co.paa"};
-		maximumload = 200;
 	};
 	class tae_jetpack_JT12_LR : tae_jetpack_JT12 {
 		displayName = "JT-12 LR Jetpack";
@@ -360,20 +310,19 @@ class CfgVehicles {
 		tf_range = 30000;
 		tf_subtype = "digital_lr";
 	};
-	class tae_jetpack_MSEJT4 : KND_RotaryBackpack {
+	class tae_jetpack_MSEJT4 : tae_jetpack_centurios_base {
 		displayName = "MS-EJT4 Jetpack";
 		scope = 2;
 		picture = "\knd_rotary\data\backpack_picture_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_rotary\backpack\knd_rotarybackpack.p3d";
+		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, 0.07};
+		CJETPACK_nozzleOffsetRight[] = {0.03, 0, 0.07};
 		hiddenselections[] = {"camo1","camo2"};
 		hiddenselectionstextures[] = {
 			"\knd_rotary\backpack\rotarybackpack_co.paa",
-			"\knd_rotary\backpack\rotarybackpack_co.paa"
+			""
 		};
-		maximumload = 300;
-		mass = 60;
-		TAE_EJT4_FLIGHT
 	};
 	class tae_jetpack_MSEJT4_LR : tae_jetpack_MSEJT4 {
 		displayName = "MS-EJT4 LR Jetpack";
@@ -394,7 +343,6 @@ class CfgVehicles {
 		CJETPACK_nozzleOffsetRight[] = {0.11, 0, 0.02};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z6\Rocket_co.paa","knd_jetpacks\data\Z6\pack_co.paa"};
-		maximumload = 250;
 		knd_isRocketJetpack = 1;
 	};
 	class tae_jetpack_z12 : tae_jetpack_centurios_base {
@@ -407,18 +355,17 @@ class CfgVehicles {
 		CJETPACK_nozzleOffsetRight[] = {0.03, 0, -0.05};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"knd_jetpacks\data\Z12\Rocket_co.paa","knd_jetpacks\data\Z12\pack_co.paa"};
-		maximumload = 250;
 		knd_isRocketJetpack = 1;
 	};
-	class tae_jetpack_Z4 : tae_jetpack {
+	class tae_jetpack_Z4 : tae_jetpack_centurios_base {
 		displayName = "Z-4 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
 		model = "\knd_jetpacks\data\PV\pissviszla.p3d";
+		CJETPACK_nozzleOffsetLeft[] = {-0.10, 0, -0.10};
+		CJETPACK_nozzleOffsetRight[] = {0.10, 0, -0.10};
 		hiddenselections[] = {"rocket","pack"};
 		hiddenselectionstextures[] = {"\knd_jetpacks\data\PV\rocket_co.paa","\knd_jetpacks\data\PV\pack_co.paa"};
-		maximumload = 300;
-		TAE_EJT4_FLIGHT
 		knd_isRocketJetpack = 1;
 	};
 	

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.6.14 - December 24, 2026
+
+- Moved the MS-EJT4, MS-EJT4 LR and Z-4 to Centurios. All TAE jetpacks now share the same flight performance and 250 storage capacity. LR radios and Lancer rockets remain specific to their variants.
+- Adjusted exhaust flame positions on the MS-EJT4 and Z-4.
+- The JD-70 Rancor now requires an MS-EJT4 or MS-EJT4 LR. The connecting cable appears when the weapon and pack are equipped together.
+- Rancor rapid fire now uses jetpack fuel and builds heat. Running low on fuel switches the weapon to normal fire. Only a rapid-fire shot at the heat limit can cause the weapon to explode and break.
+- Added the Spira Port Authority as an Independent faction with 13 roles and four groups for patrols, customs, terminal security and emergency response.
+- Civilian vehicles now favor clear, road-aligned spawn points and check for nearby traffic across overlapping population areas.
+- Civilian patrol orders now pause during Zeus remote control and resume when control returns to the AI.
+
 ## 1.3.6.13 - December 23, 2026
 
 - Rebalanced wrist rockets. Unguided rockets now have a wider blast, while guided rockets deal more damage on a direct hit.

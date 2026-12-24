@@ -29,9 +29,9 @@ _logic setVariable ["TAE_populationStarted", true];
 
     // Bounded rejection sampling: never substitute an unsafe out-of-area point.
     private _sample = {
-        params ["_nearIcon", ["_driving", false]];
+        params ["_nearIcon", ["_driving", false], ["_tries", 60]];
         private _result = [];
-        for "_attempt" from 1 to 60 do {
+        for "_attempt" from 1 to _tries do {
             if (_result isNotEqualTo []) exitWith {};
             private _spawnRadius = if (_driving) then {15 + _vehicleCount * 3} else {15};
             private _sampleA = if (_nearIcon) then {_a min _spawnRadius} else {_a * 0.95};
@@ -48,7 +48,7 @@ _logic setVariable ["TAE_populationStarted", true];
             private _pos = [(_center # 0) + _x * cos _angle + _y * sin _angle,
                 (_center # 1) - _x * sin _angle + _y * cos _angle, 0];
             if (_pos inArea _area && {!surfaceIsWater _pos}) then {
-                private _safe = _pos isFlatEmpty [if (_driving) then {6} else {1}, -1, 0.5, 2, 0, false];
+                private _safe = _pos isFlatEmpty [if (_driving) then {2} else {1}, -1, 0.5, 2, 0, false];
                 if (_safe isNotEqualTo [] && {_safe inArea _area} &&
                     {(_vehicles findIf {_x distance2D _safe < 12}) < 0} &&
                     {(_units findIf {_x distance2D _safe < (if (_driving) then {8} else {2})}) < 0}) exitWith {
@@ -68,120 +68,223 @@ _logic setVariable ["TAE_populationStarted", true];
         _pos
     };
 
-    // Reserve vehicle clearance before pedestrians occupy the spawn area.
-    for "_i" from 1 to _vehicleCount do {
-        if (isNull _logic || {_vehiclePool isEqualTo []}) exitWith {};
-        private _pos = [true] call _sampleSpawn;
-        if (_pos isNotEqualTo []) then {
-            private _vehicle = createVehicle [selectRandom _vehiclePool, _pos, [], 0, "NONE"];
-            _vehicle setDir _angle;
-            _vehicle setVehicleAmmo 0;
-            {
-                _vehicle removeMagazinesTurret [_x # 0, _x # 1];
-            } forEach (magazinesAllTurrets _vehicle);
-            clearMagazineCargoGlobal _vehicle;
-            clearWeaponCargoGlobal _vehicle;
-            _vehicle limitSpeed 50;
-            private _group = createGroup [civilian, true];
-            private _driver = _group createUnit ["TAE_Unit_Civilian_Random", _pos, [], 0, "NONE"];
+    private _headroom = {288 - ({side _x == civilian} count allGroups)};
+    private _before = call _headroom;
+    private _failures = createHashMap;
+    private _failed = {
+        params ["_reason"];
+        _failures set [_reason, 1 + (_failures getOrDefault [_reason, 0])];
+    };
+    private _roads = [];
+    if (_vehicleCount > 0) then {
+        {
+            private _road = _x;
+            if (_road inArea _area && {!surfaceIsWater _road}) then {
+                private _links = roadsConnectedTo _road;
+                if (_links isNotEqualTo []) then {
+                    private _point = getPosATL _road;
+                    _point set [2, 0];
+                    _roads pushBack [_point, _road getDir (_links # 0)];
+                };
+            };
+        } forEach (_center nearRoads (sqrt (_a*_a + _b*_b)));
+    };
+
+    // All modules share the server's live vehicles, including overlapping areas.
+    private _clear = {
+        params ["_pos", "_radius", ["_ignore", objNull]];
+        if !(_pos inArea _area) exitWith {false};
+        if (([0,90,180,270] findIf {!((_pos getPos [_radius, _x]) inArea _area)}) >= 0) exitWith {false};
+        if ((_pos isFlatEmpty [_radius, -1, 0.35, _radius, 0, false, _ignore]) isEqualTo []) exitWith {false};
+        ((_pos nearEntities [["LandVehicle","Air","Ship","Man"], _radius + 15]) findIf {
+            _x != _ignore && {_x distance2D _pos < _radius + (_x getVariable ["TAE_populationRadius", 2]) + 1}
+        }) < 0
+    };
+    private _vehicleSite = {
+        params ["_radius"];
+        private _site = [];
+        private _start = floor random (count _roads);
+        for "_j" from 0 to ((count _roads min 48) - 1) do {
+            private _candidate = _roads # ((_start + _j) mod count _roads);
+            if ([_candidate # 0, _radius] call _clear) exitWith {_site = _candidate};
+        };
+        if (_site isNotEqualTo []) exitWith {_site};
+        for "_j" from 1 to 24 do {
+            private _pos = [false, true, 1] call _sample;
+            if (_pos isNotEqualTo [] && {[_pos, _radius] call _clear}) exitWith {_site = [_pos, _angle]};
+        };
+        _site
+    };
+
+    private _class = "TAE_Unit_Civilian_Random";
+    private _spawnVehicle = {
+        params ["_type"];
+        private _radius = ((sizeOf _type) * 0.45) max 2;
+        private _site = [_radius] call _vehicleSite;
+        if (_site isEqualTo []) exitWith {["vehiclePlacement"] call _failed; false};
+        _site params ["_pos","_dir"];
+        private _vehicle = createVehicle [_type, _pos, [], 0, "NONE"];
+        if (isNull _vehicle) exitWith {["vehicleCreation"] call _failed; false};
+        _vehicle setDir _dir;
+        (boundingBoxReal _vehicle) params ["_low", "_high"];
+        private _corners = [
+            [_low # 0, _low # 1, 0], [_low # 0, _high # 1, 0],
+            [_high # 0, _low # 1, 0], [_high # 0, _high # 1, 0]
+        ];
+        private _outside = _corners findIf {
+            private _corner = _vehicle modelToWorld _x;
+            !(_corner inArea _area) || {surfaceIsWater _corner}
+        };
+        _vehicle setVariable ["TAE_populationRadius", _radius];
+        // NONE may move the vehicle. Recheck the actual site before seating anyone.
+        if (!alive _vehicle || {_outside >= 0} || {!([getPosATL _vehicle, _radius, _vehicle] call _clear)}) exitWith {
+            deleteVehicle _vehicle;
+            ["vehicleRelocatedOrBlocked"] call _failed;
+            false
+        };
+        _vehicle setVehicleAmmo 0;
+        {_vehicle removeMagazinesTurret [_x # 0, _x # 1]} forEach (magazinesAllTurrets _vehicle);
+        clearMagazineCargoGlobal _vehicle;
+        clearWeaponCargoGlobal _vehicle;
+        private _group = createGroup [civilian, true];
+        if (isNull _group) exitWith {
+            deleteVehicle _vehicle;
+            ["driverGroup"] call _failed;
+            false
+        };
+        private _driver = _group createUnit [_class, getPosATL _vehicle, [], 0, "NONE"];
+        if (!isNull _driver && {alive _driver}) then {
             _driver assignAsDriver _vehicle;
             _driver moveInDriver _vehicle;
-            if (driver _vehicle != _driver) then {
-                deleteVehicle _driver;
-                deleteVehicle _vehicle;
-                deleteGroup _group;
-            } else {
-                _group setBehaviourStrong "SAFE";
-                _group setCombatMode "BLUE";
-                _group setSpeedMode "LIMITED";
-                _units pushBack _driver;
-                _groups pushBack _group;
-                _vehicles pushBack _vehicle;
-                _states pushBack [_driver, [], [], [], 0, 0, _vehicle];
-            };
         };
+        if (isNull _driver || {!alive _driver} || {driver _vehicle != _driver}) exitWith {
+            [if (isNull _driver || {!alive _driver}) then {"driverCreation"} else {"seating"}] call _failed;
+            deleteVehicle _driver;
+            deleteVehicle _vehicle;
+            deleteGroup _group;
+            false
+        };
+        _vehicle limitSpeed 50;
+        _group setBehaviourStrong "SAFE";
+        _group setCombatMode "BLUE";
+        _group setSpeedMode "LIMITED";
+        _units pushBack _driver;
+        _groups pushBack _group;
+        _vehicles pushBack _vehicle;
+        _states pushBack [_driver, [], [], [], 0, 0, _vehicle, true, false];
+        true
     };
-    if (count _vehicles < _vehicleCount) then {
-        diag_log format ["[TAE] Civilian vehicles: spawned %1/%2; check installed pool and clear space near module.", count _vehicles, _vehicleCount];
+    if !(isClass (configFile >> "CfgVehicles" >> _class)) exitWith {
+        diag_log format ["[TAE] Civilian population at %1: missing unit class %2", _center, _class];
+    };
+    for "_i" from 1 to _vehicleCount do {
+        if (isNull _logic) exitWith {};
+        if (_vehiclePool isEqualTo []) exitWith {["noVehicleClasses"] call _failed};
+        private _choices = +_vehiclePool;
+        for "_try" from 1 to (3 min count _choices) do {
+            if ([_choices deleteAt (floor random count _choices)] call _spawnVehicle) exitWith {};
+        };
     };
     private _footCount = 0;
     for "_i" from 1 to _count do {
         if (isNull _logic) exitWith {};
         private _pos = [false] call _sampleSpawn;
-        if (_pos isNotEqualTo []) then {
+        if (_pos isEqualTo []) then {["footPlacement"] call _failed} else {
             private _group = grpNull;
             private _unit = objNull;
             if (_useAgents) then {
                 _unit = createAgent ["TAE_Unit_Civilian_Random", _pos, [], 0, "NONE"];
+                if (!alive _unit) then {deleteVehicle _unit; ["agentCreation"] call _failed; continue};
                 [_unit] call TAE_fnc_randomizeCivilian;
                 _unit setBehaviour "SAFE";
             } else {
                 _group = createGroup [civilian, true];
+                if (isNull _group) then {["footGroup"] call _failed; continue};
                 _unit = _group createUnit ["TAE_Unit_Civilian_Random", _pos, [], 0, "NONE"];
+                if (!alive _unit) then {deleteVehicle _unit; deleteGroup _group; ["unitCreation"] call _failed; continue};
                 _group setBehaviourStrong "SAFE";
                 _group setSpeedMode "LIMITED";
                 _group setCombatMode "BLUE";
                 _groups pushBack _group;
             };
+            if !(_unit inArea _area) then {deleteVehicle _unit; ["footRelocated"] call _failed; continue};
             _unit forceWalk true;
             _units pushBack _unit;
             // Unit, route, active waypoint, destination, departure time, deadline.
-            _states pushBack [_unit, [], [], [], 0, 0];
+            _states pushBack [_unit, [], [], [], 0, 0, objNull, false, false];
             _footCount = _footCount + 1;
         };
     };
-    if (_footCount < _count) then {
-        diag_log format ["[TAE] Civilian population at %1: spawned %2/%3 pedestrians; insufficient safe ground in module area.", _center, _footCount, _count];
-    };
+    private _liveDrivers = {alive _x && {alive driver _x}} count _vehicles;
+    diag_log format [
+        "[TAE] Civilian population at %1: pedestrians %2/%3 (agents=%4), vehicles %5/%6; live units=%7 seated vehicles=%8; civilian group headroom before/after=%9; failed attempts=%10; missing vehicle classes=%11",
+        _center, _footCount, _count, _useAgents, count _vehicles, _vehicleCount,
+        {alive _x} count _units, _liveDrivers, [_before, call _headroom], _failures, 8 - count _vehiclePool
+    ];
     _logic setVariable ["TAE_populationUnits", _units];
     _logic setVariable ["TAE_populationVehicles", _vehicles];
 
     while {!isNull _logic} do {
         {
-            _x params ["_unit", "_route", "_waypoint", "_destination", "_depart", "_deadline", ["_vehicle", objNull]];
-            private _driving = !isNull _vehicle;
+            _x params ["_unit", "_route", "_waypoint", "_destination", "_depart", "_deadline", "_vehicle", "_driving", "_paused"];
             private _agent = _useAgents && {!_driving};
-            if (alive _unit && {local _unit} && {!_driving || {alive _vehicle && {driver _vehicle == _unit}}}) then {
-                if (_driving) then {_vehicle limitSpeed 50;};
-                if (_destination isNotEqualTo []) then {
-                    private _arrived = _unit distance2D _destination < (if (_driving) then {10} else {4});
-                    if (_arrived || {time > _deadline}) then {
-                        if (_waypoint isNotEqualTo []) then {deleteWaypoint _waypoint;};
-                        _x set [2, []];
-                        _x set [3, []];
-                        private _pause = if (_arrived && {random 100 < _pauseChance}) then {15 + random 105} else {0};
-                        _x set [4, time + _pause];
-                        if (_agent) then {
-                            _unit setDestination [getPosATL _unit, "LEADER PLANNED", true];
-                        } else {if (_arrived) then {doStop _unit;};};
-                    };
-                } else {
-                    if (time >= _depart) then {
-                        if (_route isEqualTo []) then {
-                            for "_n" from 1 to _waypointCount do {
-                                private _point = [false, _driving] call _sample;
-                                if (_point isNotEqualTo []) then {_route pushBack _point;};
-                            };
-                            _x set [1, _route];
+            if (!alive _unit) then {continue};
+            if (!local _unit || {isPlayer _unit} || {!isNull (remoteControlled _unit)} ||
+                {!_agent && {!local group _unit}} ||
+                {_driving && {!alive _vehicle || {!local _vehicle} || {driver _vehicle != _unit}}}) then {
+                _x set [8, true];
+                continue
+            };
+            if (_paused) then {
+                if (_waypoint isNotEqualTo [] && {_waypoint in waypoints group _unit}) then {deleteWaypoint _waypoint};
+                _x set [1, []];
+                _x set [2, []];
+                _x set [3, []];
+                _x set [4, time + 2];
+                _x set [8, false];
+                continue
+            };
+            if (_driving) then {_vehicle limitSpeed 50;};
+            if (_destination isNotEqualTo []) then {
+                private _arrived = _unit distance2D _destination < (if (_driving) then {10} else {4});
+                if (_arrived || {time > _deadline}) then {
+                    if (_waypoint isNotEqualTo []) then {deleteWaypoint _waypoint;};
+                    _x set [2, []];
+                    _x set [3, []];
+                    private _pause = if (_arrived && {random 100 < _pauseChance}) then {15 + random 105} else {0};
+                    _x set [4, time + _pause];
+                    if (_agent) then {
+                        _unit setDestination [getPosATL _unit, "LEADER PLANNED", true];
+                    } else {if (_arrived) then {doStop _unit;};};
+                };
+            } else {
+                if (time >= _depart) then {
+                    if (_route isEqualTo []) then {
+                        for "_n" from 1 to _waypointCount do {
+                            private _point = if (_driving && {_roads isNotEqualTo []}) then {
+                                (selectRandom _roads) # 0
+                            } else {[false, _driving] call _sample};
+                            if (_point isNotEqualTo []) then {_route pushBack _point;};
                         };
-                        if (_route isNotEqualTo []) then {
-                            private _point = _route deleteAt 0;
-                            private _wp = [];
-                            if (_agent) then {
-                                _unit setDestination [_point, "LEADER PLANNED", true];
-                            } else {
-                                _wp = (group _unit) addWaypoint [_point, 0];
-                                _wp setWaypointType "MOVE";
-                                _wp setWaypointSpeed "LIMITED";
-                                _wp setWaypointCompletionRadius (if (_driving) then {8} else {3});
-                                (group _unit) setCurrentWaypoint _wp;
-                                _unit doMove _point;
-                            };
-                            _x set [2, _wp];
-                            _x set [3, _point];
-                            _x set [5, time + (120 max ((_unit distance2D _point) * 3))];
-                        } else {_x set [4, time + 15];};
+                        _x set [1, _route];
                     };
+                    if (_route isNotEqualTo []) then {
+                        private _point = _route deleteAt 0;
+                        private _wp = [];
+                        if (_agent) then {
+                            _unit setDestination [_point, "LEADER PLANNED", true];
+                        } else {
+                            _wp = (group _unit) addWaypoint [_point, 0];
+                            _wp setWaypointType "MOVE";
+                            _wp setWaypointSpeed "LIMITED";
+                            _wp setWaypointCompletionRadius (if (_driving) then {8} else {3});
+                            (group _unit) setCurrentWaypoint _wp;
+                            _unit doMove _point;
+                        };
+                        _x set [2, _wp];
+                        _x set [3, _point];
+                        _x set [5, time + (120 max ((_unit distance2D _point) * 3))];
+                    } else {_x set [4, time + 15];};
                 };
             };
         } forEach _states;
@@ -190,5 +293,5 @@ _logic setVariable ["TAE_populationStarted", true];
     // No automatic replacement of casualties. Deleting the module cleans its units.
     if (isNull _logic) then {{deleteVehicle _x;} forEach _units;};
     {deleteVehicle _x;} forEach _vehicles;
-    {if (isNull _x || {units _x isEqualTo []}) then {deleteGroup _x;};} forEach _groups;
+    {if (!isNull _x && {units _x isEqualTo []}) then {deleteGroup _x;};} forEach _groups;
 };
