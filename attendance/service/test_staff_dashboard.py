@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import collector
 import discord_bot
@@ -25,6 +25,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         client = discord_bot.build_client(discord, discord.app_commands, discord_store.Store(path),
                                           1, enable_reserve=True)
         self.tree = client.tree
+        self.client = client
         self.guild = discord.Object(id=1)
         self.click = Obj(user=Obj(id=3,roles=[]), guild_id=1,permissions=discord.Permissions.all(),
                          response=Obj(send_message=AsyncMock(),send_modal=AsyncMock(),is_done=lambda:False))
@@ -52,10 +53,46 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
                    "live-check","roster-check","personnel-check","ticket-panel"}
         for group in ("tae-admin","tae-maintenance"):
             for section in await self.sections(group):
+                if isinstance(section, discord.ui.Button):
+                    self.assertEqual(section.label, "Update All About Us Posts")
+                    continue
                 for option in section.options:
                     if option.value not in no_form:
                         form = await self.form(section,option.value)
                         self.assertLessEqual(len(form.to_dict()["components"]),5)
+
+    async def test_about_bulk(self):
+        self.client._connection.user = Obj(id=7)
+        click = self.click
+        channel = Mock(spec=discord.TextChannel, id=42, guild=self.guild, mention="#about")
+        click.guild = Obj(get_channel=lambda _: channel)
+        click.response.defer = AsyncMock()
+        click.followup = Obj(send=AsyncMock())
+        click.response.edit_message = AsyncMock()
+        click.edit_original_response = AsyncMock()
+        titles = ["The Ashen Enclave | House Karr", "Faction Relations", "Custom Gear",
+                  "Clans & Freelancers", "Training & Specializations"]
+        for action in ("cancel", "stale", "confirm"):
+            messages = [Obj(content=f"## {t}\nOld", author=Obj(id=7), edit=AsyncMock(),
+                            jump_url="https://discord.com/channels/1/42/1") for t in titles]
+            current = list(messages)
+            if action == "stale":
+                current[-1] = Obj(content=f"## {titles[-1]}\nChanged", author=Obj(id=7))
+            channel.fetch_message = AsyncMock(side_effect=messages + current)
+            button = (await self.sections("tae-maintenance"))[-1]
+            await button.callback(click)
+            form = click.response.send_modal.call_args.args[0]
+            self.assertEqual(len(form.fields), 1)
+            form.fields[0][1]._values = [channel]
+            await form.on_submit(click)
+            preview = click.followup.send.call_args.kwargs
+            self.assertEqual(len(preview["embeds"]), 5)
+            self.assertLess(sum(map(len, preview["embeds"])), 6000)
+            self.assertFalse(any(m.edit.called for m in messages))
+            choice = preview["view"].children[int(action == "cancel")]
+            click.data = {"custom_id": choice.custom_id}
+            await choice.callback(click)
+            self.assertEqual(sum(m.edit.await_count for m in messages), 5 if action == "confirm" else 0)
 
     async def test_sync_preview_and_revoked_permission(self):
         section = (await self.sections("tae-admin"))[-1]

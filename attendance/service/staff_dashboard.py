@@ -97,11 +97,13 @@ def configure(discord, app_commands, guild_id, staff, maintenance, extras):
             await notify(interaction, "Action not confirmed. Check the bot log before retrying.")
 
     class Form(ui.Modal):
-        def __init__(self, owner, key):
-            super().__init__(title=label(key), timeout=300)
+        def __init__(self, owner, key, *, bulk_about=False):
+            super().__init__(title="Update All About Us Posts" if bulk_about else label(key), timeout=300)
             self.owner, self.key = owner, key
             self.fields = []
             for p in handlers[key].parameters:
+                if bulk_about and p.name != "channel":
+                    continue
                 title = label(p.name.replace("_", " "))
                 options = dict(required=p.required, min_values=int(p.required), max_values=1)
                 if p.type.name == "user":
@@ -194,6 +196,16 @@ def configure(discord, app_commands, guild_id, staff, maintenance, extras):
             visible = [k for k in keys if k in handlers and access(interaction,owner,k)]
             if visible:
                 view.add_item(Section(owner,title,visible))
+        if menu is RECOVERY and access(interaction, owner, "about-us"):
+            bulk = ui.Button(label="Update All About Us Posts", style=discord.ButtonStyle.primary)
+
+            async def choose_channel(click):
+                if not access(click, owner, "about-us"):
+                    return await notify(click, "Administrator permission required.")
+                await click.response.send_modal(Form(owner, "about-us", bulk_about=True))
+
+            bulk.callback = choose_channel
+            view.add_item(bulk)
         if not view.children:
             return await notify(interaction,"No actions are available for your roles here.")
         heading = "Administration" if menu is ADMIN else "Setup & Recovery"

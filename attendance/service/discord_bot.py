@@ -1105,11 +1105,11 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
     )
 
     about_us_sections = {
-        "The Ashen Enclave | House Karr": "1582583097860292619",
-        faction_heading[2:-2]: "1582583100070821909",
-        "Custom Gear": "1582583101895479409",
-        "Clans & Freelancers": "1582583105200586976",
-        "Training & Specializations": "1582583106815139921",
+        "The Ashen Enclave | House Karr": "1582584598192197824",
+        faction_heading[2:-2]: "1582584599496761417",
+        "Custom Gear": "1582584600893325404",
+        "Clans & Freelancers": "1582584603024298005",
+        "Training & Specializations": "1582584603963686925",
     }
 
     class AboutUsEditor(discord.ui.Modal, title="Edit About Us Post"):
@@ -1196,9 +1196,6 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 view.add_item(preview)
             await interaction.response.send_message(f"Edit **{heading}** in {channel.mention}.",view=view,ephemeral=True)
             return
-        if not confirm:
-            await interaction.response.send_message("Set confirm to True to publish five new posts. To edit instead, choose a section or supply message_id.",ephemeral=True)
-            return
         await interaction.response.defer(ephemeral=True,thinking=True)
         posts = (
             "**The Ashen Enclave | House Karr**\n"
@@ -1220,6 +1217,8 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             "Shyyyo Flight caps at **four**. Clans can request a shared armor style and color palette.",
             "**Training & Specializations**\n" + personnel_ui.training_about_text(),
         )
+        if not confirm:
+            return await preview_about_updates(interaction, channel, posts)
         sent = 0
         try:
             for post in posts:
@@ -1232,6 +1231,73 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
                 ephemeral=True)
             return
         await interaction.followup.send(f"Posted all {len(posts)} About Us messages in {channel.mention}.",ephemeral=True)
+
+    async def preview_about_updates(interaction, channel, posts):
+        drafts = {}
+        for post in posts:
+            heading, _, body = post.partition("\n")
+            drafts[heading[2:-2]] = f"## {heading[2:-2]}\n{body}"
+        if drafts.keys() != about_us_sections.keys() or any(len(v) > 2000 for v in drafts.values()):
+            return await interaction.followup.send("Invalid About Us templates. Nothing changed.", ephemeral=True)
+
+        async def read_posts():
+            messages = {}
+            for title, mid in about_us_sections.items():
+                try:
+                    msg = await channel.fetch_message(int(mid))
+                except discord.HTTPException as exc:
+                    raise ValueError(f"Cannot read **{title}** in {channel.mention}. Check the channel and permissions.") from exc
+                if msg.author.id != client.user.id or msg.content.partition("\n")[0] not in (f"## {title}", f"**{title}**"):
+                    raise ValueError(f"Unexpected author or heading for **{title}**.")
+                messages[title] = msg
+            return messages
+
+        try:
+            original = await read_posts()
+        except ValueError as error:
+            return await interaction.followup.send(f"{error} Nothing changed.", ephemeral=True)
+        changed = [t for t in drafts if original[t].content != drafts[t]]
+        if not changed:
+            return await interaction.followup.send("All five About Us posts are current. Nothing changed.", ephemeral=True)
+        previews = [discord.Embed(title=f"{title} | {'Replace' if title in changed else 'Unchanged'}",
+                                  url=original[title].jump_url, description=text.partition("\n")[2])
+                    for title, text in drafts.items()]
+        view = discord.ui.View(timeout=300)
+        apply = discord.ui.Button(label="Confirm Update", style=discord.ButtonStyle.danger)
+        cancel = discord.ui.Button(label="Cancel")
+
+        async def finish(click):
+            if click.guild_id != guild_id or click.user.id != interaction.user.id or not click.permissions.administrator:
+                return await click.response.send_message("Only the initiating administrator can confirm.", ephemeral=True)
+            if view.is_finished():
+                return await click.response.send_message("Preview closed. Open a new preview.", ephemeral=True)
+            view.stop()
+            if click.data["custom_id"] == cancel.custom_id:
+                return await click.response.edit_message(content="Cancelled. Nothing changed.", embeds=[], view=None)
+            await click.response.edit_message(content="Rechecking all five posts...", embeds=[], view=None)
+            try:
+                current = await read_posts()
+            except ValueError as error:
+                return await click.edit_original_response(content=f"{error} Nothing changed.")
+            if any(current[t].content != original[t].content for t in drafts):
+                return await click.edit_original_response(content="A post changed after preview. Nothing updated. Preview again.")
+            done = 0
+            for title in changed:
+                try:
+                    await current[title].edit(content=drafts[title], allowed_mentions=discord.AllowedMentions.none())
+                except discord.HTTPException:
+                    return await click.edit_original_response(
+                        content=f"Confirmed {done} updates. Could not confirm **{title}**. Preview again before retrying.")
+                done += 1
+            await click.edit_original_response(content=f"Updated {done} posts in {channel.mention}. {len(drafts)-done} unchanged.")
+
+        apply.callback = cancel.callback = finish
+        view.add_item(apply)
+        view.add_item(cancel)
+        await interaction.followup.send(
+            f"**About Us preview** in {channel.mention}: replace {len(changed)} of 5 posts in place. "
+            "Manual edits in those posts will be overwritten. Click a title to compare. Expires in 5 minutes.",
+            embeds=previews, view=view, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     maintenance = arrange_commands(app_commands, public, staff)
 
