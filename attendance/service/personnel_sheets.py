@@ -27,6 +27,51 @@ SPEC_END = 3 + len(SPECS)
 EQUIPMENT_INDEX = HEADERS.index("Tech")
 OLD_HEADERS = HEADERS[:EQUIPMENT_INDEX] + ["Standard Equipment"] + HEADERS[EQUIPMENT_INDEX:]
 PRE_TECH_HEADERS = [name for name in OLD_HEADERS if name != "Tech"]
+GUIDE_TITLE = "Specialization Guide"
+GUIDE_ROWS = 7
+EQUIPMENT = {
+    "phoenix": "JT-12, JT-13 and MS-EJT4 jetpacks. No missiles. Add Communications for LR variants.",
+    "lancer": "Z-4, Z-6 and Z-12 jetpacks with HE, AT and AA rockets.",
+    "marksman": "DW-32S, T-21, T-21B, A310, BR-77 and MK Blaster.",
+    "at_aa": "HH-12 launcher with AT and AA rockets, plus the PLX-1 launcher.",
+    "suas": "Seeker, DSH-1 probe and MSE-6 (standard, GMC, Spyro). UAV terminal and battery. MSE detonation and RC40 HE also require Demolitions.",
+    "grenadier": "A280, DP-23, E-11, E-10 and DC-15S underbarrel launchers, MPL-57, Bowcaster and EE-2.",
+    "cqc": "DP-23, Scattergun, EE-4, DC-23, SX-21 and T-14 Blaster Repeater.",
+    "demo": "Detpacks, AT mines, breaching charges, clacker, defusal kit, wirecutters and fortify tool. Engineer permissions and Fusion Cutter.",
+    "communications": "Long-range radio backpacks. Combine with Rising Phoenix to use LR jetpacks.",
+    "csw": "82 mm mortar (HE, smoke, flare), E-Web, JD-19 Womprat (gun, tripod and battery), autonomous AA and AT turrets.",
+    "heavy": "DLT-19, FWMB-10, RT-97C, M-41, Z-6, DC-15LE, HPB-14 and JD-70 Rancor. The Rancor requires an MS-EJT4.",
+    "sniper": "DLT-19X, 773 Firepuncher, IQA-11a, Galaar-90 and 90a, DC-15X, NT-242, LW-7, Westar Sniper and Amban Phase-Pulse Rifle.",
+    "tech": "Buckler Shield, 20 m sonar, guided and unguided wrist rockets, dart launcher with Super and Stim darts. Engineer permissions and Fusion Cutter.",
+    "medic": "Medical permissions, Medisensor and AED.",
+    "pilot": "Dropship or starfighter pilot permissions, engineer permissions and Fusion Cutter.",
+}
+
+
+def guide_cells():
+    """Coordinates are zero-based. Only write merged anchors, preserving row groups."""
+    yield 0, 0, GUIDE_TITLE
+    yield 0, 1, "10 points maximum   |   Standard equipment is free   |   Yellow: primary   |   Green: certified"
+    for index, (key, description) in enumerate(EQUIPMENT.items()):
+        name, cost = TRACKER_SPECS[key]
+        row, col = 1 + 2 * (index // 5), 1 + 4 * (index % 5)
+        yield row, col, f"{name}  |  {cost} pts"
+        yield row + 1, col, description
+
+
+def tracker_headers():
+    return HEADERS[:3] + [f"{name}\n{cost} pts" for name, cost in TRACKER_SPECS.values()] + HEADERS[SPEC_END:]
+
+
+def tracker_records(values):
+    # Receipts compare member records, not presentation labels or point changes.
+    data = values[GUIDE_ROWS:]
+    if not data or not data[0]:
+        raise ValueError("Missing tracker header below specialization guide.")
+    header = [re.sub(r"\n\d+ pts$", "", str(v)) for v in data[0]]
+    if header != HEADERS:
+        raise ValueError("Unexpected tracker header below specialization guide.")
+    return [header, *data[1:]]
 
 
 def tracker_specs(keys):
@@ -134,8 +179,8 @@ def read(google,cell_range):
                     {"valueRenderOption":"FORMULA"}).get("values",[])
 
 
-def training_range(title, width=len(HEADERS)):
-    return "'" + title.replace("'","''") + "'!A1:" + chr(64 + width) + "1000"
+def training_range(title, width=len(HEADERS), offset=0):
+    return "'" + title.replace("'","''") + "'!A1:" + chr(64 + width) + str(1000 + offset)
 
 
 def cell(values,row,col):
@@ -252,6 +297,18 @@ def roster_plan(google,members):
     return {"kind":"roster","before":before,"after":after,"requests":requests,"legacy_header_cell":cell(values,37,2)}
 
 
+def tracker_timestamp(value):
+    if not isinstance(value, str) or "T" not in value:
+        return value
+    try:
+        stamp = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return stamp.isoformat(timespec="seconds")
+
+
 def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,archived=False):
     from reserve_preview import RESERVE_ROLE
 
@@ -289,11 +346,17 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
         if identifier in legacy and revision == 1:
             trainer_name = "Legacy import; original trainer unknown"
         rows.append([member["name"] if member else name,label,sum(TRACKER_SPECS[key][1] for key in primaries)] +
-                    ["X" if key in certs else "" for key in SPECS] + [trainer_name,updated])
+                    ["X" if key in certs else "" for key in SPECS] + [trainer_name,tracker_timestamp(updated)])
         formats.append(["primary" if key in primaries else "certified" if key in certs else "" for key in SPECS])
     if len(rows) > 1000:
         raise ValueError("Training tracker exceeds its safe capacity.")
     before = read(google,training_range(tab_title)) if tab_exists else []
+    offset = 0
+    if not archived and before and before[0][:1] == [GUIDE_TITLE]:
+        offset = GUIDE_ROWS
+        if len(before) >= 1000:
+            before = read(google, training_range(tab_title, offset=offset))
+        before = tracker_records(before)
     if before and before[0][-1:] == ["Last trainer"]:
         # Include the timestamp column when reading the previous 21-column layout.
         before = read(google,training_range(tab_title, len(OLD_HEADERS)))
@@ -302,8 +365,16 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
         raise ValueError("Managed specialization tracker headers differ; no legacy or unknown tab will be overwritten.")
     requests = [] if tab_exists else [{"addSheet":{"properties":{"sheetId":sheet_id,"title":tab_title,
         "gridProperties":{"rowCount":1000,"columnCount":len(HEADERS),"frozenRowCount":1,"frozenColumnCount":1,"hideGridlines":True}}}}]
+    if offset:
+        for row, col, text in guide_cells():
+            requests.append({"updateCells": {
+                "start": {"sheetId": sheet_id, "rowIndex": row, "columnIndex": col},
+                "rows": [{"values": [{"userEnteredValue": {"stringValue": text}}]}],
+                "fields": "userEnteredValue"}})
     native_rows = []
     for index,row in enumerate(rows):
+        if offset and index == 0:
+            row = tracker_headers()
         cells = []
         for col,value in enumerate(row):
             fmt = {"textFormat":{"fontFamily":"Arial","fontSize":10},"verticalAlignment":"MIDDLE","wrapStrategy":"WRAP"}
@@ -316,6 +387,17 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
                     fmt["textFormat"]["bold"] = True
                     fmt["backgroundColor"] = {"red":1,"green":.9,"blue":.3} if mark == "primary" else {"red":.72,"green":.9,"blue":.68}
             item = {"userEnteredValue":{"numberValue":value} if isinstance(value,int) else {"stringValue":value},"userEnteredFormat":fmt}
+            if offset:
+                line = {"style":"SOLID", "color":{"red":.81,"green":.85,"blue":.87}}
+                fmt["borders"] = dict.fromkeys(("top","bottom","left","right"), line)
+                if not index:
+                    fmt["backgroundColor"] = {"red":.13,"green":.23,"blue":.27}
+                    fmt["horizontalAlignment"] = "CENTER"
+                else:
+                    fmt.setdefault("backgroundColor", {"red":.92,"green":.95,"blue":.96} if index % 2 else
+                                   {"red":1,"green":1,"blue":1})
+                    if col == 2:
+                        fmt["horizontalAlignment"] = "CENTER"
             if index and col == 2 and value > 10:
                 item["note"] = "Historical primary marks exceed 10 points. Preserved for review; not granted to Discord by import."
                 item["userEnteredFormat"]["backgroundColor"] = {"red":1,"green":.65,"blue":.65}
@@ -323,15 +405,15 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
                 item["note"] = "Primary (yellow)" if index and formats[index-1][col-3] == "primary" else "Certified (green)" if index and formats[index-1][col-3] else f"Primary cost: {TRACKER_SPECS[SPECS[col-3]][1]}"
             cells.append(item)
         native_rows.append({"values":cells})
-    requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":0,"endRowIndex":1000,"startColumnIndex":0,"endColumnIndex":max(len(HEADERS),len(existing_headers))},
+    requests += [{"updateCells":{"range":{"sheetId":sheet_id,"startRowIndex":offset,"endRowIndex":1000+offset,"startColumnIndex":0,"endColumnIndex":max(len(HEADERS),len(existing_headers))},
                    "rows":native_rows,"fields":"userEnteredValue,userEnteredFormat,note"}}]
     if not tab_exists or before[0] != HEADERS:
         for begin,end,width in [(0,1,240),(1,2,120),(2,3,90),(3,SPEC_END,125),(SPEC_END,len(HEADERS),230)]:
             requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"COLUMNS","startIndex":begin,"endIndex":end},"properties":{"pixelSize":width},"fields":"pixelSize"}})
         requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":0,"endIndex":1},"properties":{"pixelSize":52},"fields":"pixelSize"}})
     if len(rows) > 1:
-        requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":1,"endIndex":len(rows)},"properties":{"pixelSize":36},"fields":"pixelSize"}})
-    return {"kind":kind,"before":before,"after":rows,"requests":requests,"tab_title":tab_title}
+        requests.append({"updateDimensionProperties":{"range":{"sheetId":sheet_id,"dimension":"ROWS","startIndex":1+offset,"endIndex":len(rows)+offset},"properties":{"pixelSize":36},"fields":"pixelSize"}})
+    return {"kind":kind,"before":before,"after":rows,"requests":requests,"tab_title":tab_title,"guide_rows":offset}
 
 
 def prepare(db,google,guild,members):
@@ -387,6 +469,12 @@ def apply(db,google,plans,initialize=False,*,reconcile=None):
             raise ValueError("Roster/training Sheet writes need first-run preview and explicit roster-sync confirmation.")
         if old:
             previous = json.loads(old[1])
+            # Accept the one-time display migration only if every other cell matches.
+            if plan["kind"] == "training" and old[0] == "complete" and previous["after"]:
+                prior = previous["after"]
+                shortened = [prior[0]] + [row[:-1] + [tracker_timestamp(row[-1])] for row in prior[1:]]
+                if plan["before"] == shortened:
+                    previous["after"] = shortened
             recovery = legacy_header_recovery(plan,previous)
             if recovery and not initialize:
                 raise ValueError("Shyyyo header correction requires a fresh roster-sync preview and explicit confirmation.")
@@ -421,7 +509,11 @@ def apply(db,google,plans,initialize=False,*,reconcile=None):
                 values = read(google,"'Unit Roster'!A1:Q47")
                 actual = {key:cell(values,*map(int,key.split(","))) for key in plan["after"]}
             else:
-                actual = read(google,training_range(plan.get("tab_title",TRAINING_TITLE)))
+                actual = read(google,training_range(plan.get("tab_title",TRAINING_TITLE), offset=plan.get("guide_rows",0)))
+                if plan.get("guide_rows"):
+                    if any(cell(actual,r+1,c+1) != text for r,c,text in guide_cells()) or actual[GUIDE_ROWS] != tracker_headers():
+                        raise ValueError("Specialization guide read-back differs.")
+                    actual = tracker_records(actual)
             if actual != plan["after"]:
                 if plan["kind"] == "roster":
                     changed = [key for key,value in plan["after"].items() if actual.get(key) != value]

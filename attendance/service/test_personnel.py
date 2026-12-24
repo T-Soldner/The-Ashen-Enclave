@@ -703,6 +703,16 @@ class SheetTests(unittest.TestCase):
         old_headers = [old_names.get(name, name) for name in sheets.LEGACY_HEADERS]
         with patch.object(sheets,"read",return_value=[old_headers]):
             plan = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Pilot Name","roles":set()}],True)
+        guide = [[sheets.GUIDE_TITLE]] + [[] for _ in range(sheets.GUIDE_ROWS - 1)]
+        combined = guide + [sheets.tracker_headers()] + plan["after"][1:]
+        with patch.object(sheets, "read", return_value=combined):
+            updated = sheets.training_plan(db,SimpleNamespace(),GUILD,[{"id":"1","name":"Pilot Name","roles":set()}],True)
+        self.assertEqual(updated["before"], plan["after"])
+        self.assertEqual(updated["after"], plan["after"])
+        self.assertEqual(set(sheets.EQUIPMENT), set(sheets.TRACKER_SPECS))
+        writes = [r["updateCells"] for r in updated["requests"] if "updateCells" in r]
+        self.assertEqual(writes[-1]["range"]["startRowIndex"], 7)
+        self.assertEqual(writes[-1]["rows"][0]["values"][16]["userEnteredValue"]["stringValue"], "Tech\n4 pts")
         self.assertEqual(len(plan["after"][0]),20)
         self.assertNotIn("Standard Equipment",plan["after"][0])
         for name in ("Tech", "Droidsmith"):
