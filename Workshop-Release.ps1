@@ -1,13 +1,14 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Preview','Prepare','Release','Publish')]
+    [ValidateSet('Preview','Prepare','Release','Publish','BuildLocal')]
     [string]$Action = 'Preview',
     [string[]]$Notes,
     [ValidateSet('Major','Feature','Content','Revision')]
     [string]$Bump,
     [string]$Approval,
     [string]$ArmaRoot = 'C:\Program Files (x86)\Steam\steamapps\common\Arma 3',
-    [string]$Tools = 'D:\SteamLibrary\steamapps\common\Arma 3 Tools'
+    [string]$Tools = 'D:\SteamLibrary\steamapps\common\Arma 3 Tools',
+    [string[]]$LocalAddons
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -16,6 +17,8 @@ $item = '3690951630'
 $mod = Join-Path $ArmaRoot '@The Ashen Enclave'
 $work = Join-Path $PSScriptRoot '.codex_tmp\workshop'
 $receipt = Join-Path $work 'prepared.json'
+$buildRecords = Join-Path $work 'builds'
+$versionHeader = Join-Path $PSScriptRoot 'TAECore\version.hpp'
 $include = Join-Path $PSScriptRoot 'TAE_build_include.lst'
 $addons = 'TAECore','TAEInsignias','TAEMarkers','TAEWeapons','TAEGear','TAEHUD','TAEDrones',
           'adv_aceCPR','TAEASTRS','TAEJLTSCompat','TAEUnits','TAEObjects','TAEVehicles'
@@ -49,9 +52,30 @@ function PackageId([string]$folder) {
 function GameClosed {
     if (Get-Process arma3,arma3_x64,arma3server,arma3server_x64 -ErrorAction SilentlyContinue) { throw 'Close Arma 3 before rebuilding.' }
 }
+function AddonInputId($name) {
+    $tree = PackageId (Join-Path $PSScriptRoot $name)
+    $rules = (Get-FileHash -LiteralPath $include).Hash
+    $key = (Get-FileHash -LiteralPath "$Tools\DSSignFile\AshenEnclave.bikey").Hash
+    HashText "v1|$name|$tree|$rules|$key"
+}
+function PairMatches($name,$folder) {
+    $record = Join-Path $buildRecords "$name.json"
+    $file = Join-Path $folder "$name.pbo"
+    if (!(Test-Path -LiteralPath $record -PathType Leaf)) { return $false }
+    try {
+        $pair = Get-Content -LiteralPath $record -Raw | ConvertFrom-Json
+        return ($pair.input -eq (AddonInputId $name) -and
+            $pair.pbo -eq (Get-FileHash -LiteralPath $file).Hash -and
+            $pair.signature -eq (Get-FileHash -LiteralPath "$file.AshenEnclave.bisign").Hash)
+    } catch {
+        Write-Warning "Cannot verify $name; a rebuild is required: $_"
+        return $false
+    }
+}
 function BuildAddon($name,$dest) {
     GameClosed
     $source = Join-Path $PSScriptRoot $name
+    $inputId = AddonInputId $name
     $pbo = Join-Path $dest "$name.pbo"
     $output = & "$Tools\AddonBuilder\AddonBuilder.exe" $source $dest '-clear' "-include=$include" "-prefix=$name" "-toolsDirectory=$Tools"
     if ($LASTEXITCODE -or ($output -match '\[ERROR\]|Build failed') -or !(Test-Path $pbo)) {
@@ -60,10 +84,20 @@ function BuildAddon($name,$dest) {
     }
     & "$Tools\DSSignFile\DSSignFile.exe" "$Tools\DSSignFile\AshenEnclave.biprivatekey" $pbo | Out-Host
     if ($LASTEXITCODE -or !(Test-Path "$pbo.AshenEnclave.bisign")) { throw "Signing $name failed." }
+    if ($inputId -ne (AddonInputId $name)) { throw "Inputs changed while building $name." }
+    $pair = @{input=$inputId; pbo=(Get-FileHash -LiteralPath $pbo).Hash;
+              signature=(Get-FileHash -LiteralPath "$pbo.AshenEnclave.bisign").Hash}
     GameClosed
     foreach ($file in $pbo,"$pbo.AshenEnclave.bisign") {
         Copy-Item -LiteralPath $file -Destination "$mod\Addons" -Force
     }
+    if ((Get-FileHash -LiteralPath "$mod\Addons\$name.pbo").Hash -ne $pair.pbo -or
+        (Get-FileHash -LiteralPath "$mod\Addons\$name.pbo.AshenEnclave.bisign").Hash -ne $pair.signature) {
+        throw "Installed files differ from the staged pair for $name."
+    }
+    New-Item -ItemType Directory -Path $buildRecords -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $buildRecords "$name.json"),($pair | ConvertTo-Json),$utf8)
+    Write-Host "Verified installed PBO and signature: $name"
 }
 function CurrentVersion($text) {
     if ($text -notmatch '(?m)^## (\d+\.\d+\.\d+\.\d+) - ') { throw 'Missing serialized changelog heading.' }
@@ -73,6 +107,17 @@ function CurrentVersion($text) {
 $logPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
 $log = [IO.File]::ReadAllText($logPath)
 $version = CurrentVersion $log
+if ($Action -eq 'BuildLocal') {
+    if (!$LocalAddons -or $Notes -or $Bump -or $Approval -or @($LocalAddons | Where-Object { $_ -cnotin $addons }).Count) {
+        throw 'BuildLocal requires only -LocalAddons with exact public addon names.'
+    }
+    GameClosed
+    $dest = New-Item -ItemType Directory -Path (Join-Path $work ("local-" + [guid]::NewGuid()))
+    Write-Host "Local build staging: $($dest.FullName)"
+    foreach ($name in ($LocalAddons | Select-Object -Unique)) { BuildAddon $name $dest.FullName }
+    return
+}
+if ($LocalAddons) { throw '-LocalAddons is only for BuildLocal.' }
 $branch = GitRun branch --show-current
 if ($Bump -and !$Notes) { throw 'Use -Bump only with new -Notes.' }
 if ($Notes) {
@@ -94,6 +139,14 @@ if ($Notes) {
     }
     $log = $log.Insert($log.IndexOf('## '),"## $version - $date$nl$nl" + ($bullets -join $nl) + "$nl$nl")
 }
+$header = @(
+    '// Major.Feature.Content.Revision. Generated from CHANGELOG.md by Workshop-Release.ps1.'
+    "#define TAE_VERSION $($version.Major).$($version.Minor)"
+    ('#define TAE_VERSION_STR "' + $version + '"')
+    ('#define TAE_VERSION_AR ' + ("$version" -replace '\.',','))
+    ''
+) -join $nl
+$syncHeader = ([IO.File]::ReadAllText($versionHeader).Replace("`r`n",$nl) -cne $header)
 $body = (($log -split '(?m)^## ')[1] -split '\r?\n',2)[1].Trim() -replace '\r?\n +',' '
 if (!$body.StartsWith('- ')) { throw 'Provide player-facing bullets in CHANGELOG.md.' }
 $text = "The Ashen Enclave AUX | v$version$nl$nl$body"
@@ -101,17 +154,8 @@ Write-Host $text
 Write-Host "Workshop item: $item"
 
 if ($Action -in 'Preview','Prepare') {
-    $changed = @(GitRun diff --name-only --no-renames origin/main -- $paths)
     $stale = foreach ($name in $addons) {
-        $pbo = "$mod\Addons\$name.pbo"
-        $sig = "$pbo.AshenEnclave.bisign"
-        if (!(Test-Path $pbo) -or !(Test-Path $sig)) { $name; continue }
-        $time = (Get-Item $pbo).LastWriteTimeUtc
-        if ((Get-Item $sig).LastWriteTimeUtc -lt $time -or (Get-Item $include).LastWriteTimeUtc -gt $time -or
-            ($changed | Where-Object { $_ -like "$name/*" -and !(Test-Path -LiteralPath $_) }) -or
-            (Get-ChildItem $name -Recurse -File | Where-Object LastWriteTimeUtc -gt $time | Select-Object -First 1)) {
-            $name
-        }
+        if (($name -eq 'TAECore' -and $syncHeader) -or !(PairMatches $name "$mod\Addons")) { $name }
     }
     Write-Host "Rebuild list: $($stale -join ', ')"
     if ($Action -eq 'Preview') { return }
@@ -120,6 +164,11 @@ if ($Action -in 'Preview','Prepare') {
         throw 'No newer version. Supply -Notes and -Bump to start the next release.'
     }
     if ($stale) { GameClosed }
+    if ($syncHeader) {
+        if (GitRun status --porcelain -- TAECore/version.hpp) { throw 'Review local version.hpp changes first.' }
+        [IO.File]::WriteAllText($versionHeader,$header,$utf8)
+        GitRun add -- TAECore/version.hpp
+    }
     if ($Notes) {
         [IO.File]::WriteAllText($logPath,$log,$utf8)
         GitRun add -- CHANGELOG.md
@@ -138,6 +187,9 @@ if ($Action -in 'Preview','Prepare') {
                 if (!$file.Length) { throw "Empty file: $file" }
                 Copy-Item -LiteralPath $file.FullName -Destination $dest.FullName
             }
+            if ($name -in $addons -and !(PairMatches $name $dest.FullName)) {
+                throw "Source or installed pair changed while staging $name."
+            }
         }
     }
     Copy-Item "$Tools\DSSignFile\AshenEnclave.bikey" "$package\Keys"
@@ -154,6 +206,7 @@ if ($Action -in 'Preview','Prepare') {
     return
 }
 
+if ($syncHeader) { throw 'TAECore version does not match the changelog. Prepare again.' }
 $state = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
 $package = Join-Path $state.dir 'The Ashen Enclave'
 $noteFile = Join-Path $state.dir 'notes.txt'

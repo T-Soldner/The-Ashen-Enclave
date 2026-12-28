@@ -1,12 +1,5 @@
 #define TAE_SPLASH_ONLOAD onLoad = "private _screen = uiNamespace getVariable ['TAE_sessionSplash','']; if (_screen isEqualTo '') then {_screen = selectRandom ['\TAECore\textures\screen_co.paa','\TAECore\textures\screen2_co.paa']; uiNamespace setVariable ['TAE_sessionSplash',_screen];}; (_this select 0) ctrlSetText _screen;"
-// Release version: MAJOR.MINOR.FEATURE.REVISION
-// MAJOR: breaking compatibility or dependency restructuring.
-// MINOR: a new PBO or major subsystem; reset FEATURE and REVISION to 0.
-// FEATURE: substantial content in an existing PBO, such as a new vehicle, faction, or system; reset REVISION to 0.
-// REVISION: routine arsenal, texture, armor, helmet, balance, and config updates.
-#define TAE_VERSION 1.3
-#define TAE_VERSION_STR "1.3.6.0"
-#define TAE_VERSION_AR 1,3,6,0
+#include "version.hpp"
 
 class CfgPatches
 {

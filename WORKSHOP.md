@@ -8,8 +8,8 @@ Workshop item 3690951630. The default action only previews.
    separately. Close Arma before building.
 2. Run `.\Workshop-Release.ps1` to see the pending notes and rebuild list.
    To start a new version when dev and main have the same changelog version,
-   supply `-Notes 'First player-facing change.','Second change.'`. This
-   increments the final number. Use only player-facing mod bullets.
+   supply `-Bump Revision -Notes 'First player-facing change.','Second change.'`.
+   Choose Major, Feature, Content or Revision per AGENTS.md. Only use player-facing bullets.
 3. Run `.\Workshop-Release.ps1 -Action Prepare` with the same notes for a
    new version, or without notes for a pending version. To revise pending
    notes edit and stage CHANGELOG.md, then prepare again. Preparation installs
@@ -25,8 +25,17 @@ Workshop item 3690951630. The default action only previews.
    Check the Workshop change history afterwards. If Publisher fails, inspect
    Steam first: the local attempt marker blocks accidental repeat uploads.
 
-The rebuild list uses timestamps, missing files and deleted sources. Keep
-the local mod current; restored source timestamps can mask stale builds.
+Preparation updates and stages TAECore/version.hpp from the changelog.
+The rebuild list checks source content, include rules, the public key and
+both installed files against a local record of a verified build. Missing
+records require a one-time rebuild. Do not stage the local build records.
 The existing signed 615th_Radios and TAECompositions are carried over.
 No attendance service, private server addons, keys other than the public
 AshenEnclave.bikey, or other mod projects are packaged.
+
+For local testing only, run the following in PowerShell with Arma closed:
+
+    .\Workshop-Release.ps1 -Action BuildLocal -LocalAddons TAEObjects,TAEUnits
+
+This builds, signs, installs and verifies only the named public addons. It
+does not stage Git changes, change the version, prepare a release or publish.
