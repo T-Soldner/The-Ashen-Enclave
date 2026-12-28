@@ -448,6 +448,13 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                 detected = ", ".join(TRAINING_CHOICES[key][0] for key in sorted(policy.training_editor_keys(primary)))
                 first_record_notice = "\nFIRST RECORD: Nothing is preselected. Existing Discord specialization roles: " + (detected or "none") + ". Saving removes any of these roles not explicitly selected as primaries. Pilot changes require an administrator or Shyyyo Clan Leader."
             text = "Select certifications and primaries, then Save. Discord receives primary roles only; primary point limit is 10 inclusive."
+            pending = await db(lambda connection: connection.execute(
+                "SELECT state FROM training_jobs WHERE guild=? AND member=? AND state NOT IN ('complete','manual-roles')",
+                (str(guild_id),str(member.id))).fetchone())
+            if pending:
+                held = [key for key,value in policy.SPECIALIZATIONS.items() if value[2] in current["roles"]]
+                labels = ", ".join(TRAINING_CHOICES[key][0] for key in sorted(policy.training_editor_keys(held)))
+                first_record_notice += "\nRECOVERY: An administrator can review certifications and save with exactly these live primaries: " + (labels or "none") + ". This reconciles the tracker without changing Discord roles."
             text += first_record_notice
             legacy = await db(lambda connection: connection.execute("SELECT role_state FROM legacy_training_imports WHERE guild=? AND member=?",(str(guild_id),str(member.id))).fetchone())
             if legacy and legacy[0] == "pending-review":

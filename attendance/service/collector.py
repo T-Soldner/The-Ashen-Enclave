@@ -142,10 +142,10 @@ def ingest(db, path):
             if identity:
                 try:
                     codes = [int(value) for value in identity[2].split(",")]
-                    name = "".join(chr(value) for value in codes)
-                    if not 1 <= len(name) <= 100 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in name):
+                    player_name = "".join(chr(value) for value in codes)
+                    if not 1 <= len(player_name) <= 100 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in player_name):
                         raise ValueError("Invalid player name")
-                    db.execute("INSERT OR REPLACE INTO observed_players VALUES (?,?,?)", (identity[1],name,source))
+                    db.execute("INSERT OR REPLACE INTO observed_players VALUES (?,?,?)", (identity[1],player_name,source))
                 except (ValueError, OverflowError):
                     pass
                 continue

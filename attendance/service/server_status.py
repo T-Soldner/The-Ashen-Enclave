@@ -2,6 +2,8 @@
 import asyncio
 import os
 import socket
+from datetime import datetime, timezone
+from time import monotonic
 
 HEADER = b"\xff" * 4
 INFO = HEADER + b"TSource Engine Query\0"
@@ -52,6 +54,9 @@ async def watch(client, guild_id, channel_id):
         print("Server status disabled: invalid TAE_ARMA_QUERY_PORT.", flush=True)
         return
     status = Status()
+    announced = None
+    uncertain_since = None
+    retry_at = failures = 0
     print(f"Monitoring Arma server status at {host}:{port}.", flush=True)
     while not client.is_closed():
         try:
@@ -60,9 +65,34 @@ async def watch(client, guild_id, channel_id):
             channel = client.get_channel(channel_id)
             if not channel or channel.guild.id != guild_id:
                 raise ValueError("Announcements channel unavailable")
-            message = status.sample(up)
-            if message:
-                await channel.send(message)
+            changed = status.sample(up)
+            if announced is None:
+                announced = status.current  # Establish the baseline without posting.
+            elif changed:
+                retry_at = failures = 0
+            if uncertain_since is not None and monotonic() >= retry_at:
+                # A timeout may have happened after Discord accepted the message.
+                since, prior, text = uncertain_since
+                async for post in channel.history(after=since, limit=None):
+                    if post.author.id == client.user.id and post.content == text:
+                        announced = prior
+                        break
+                uncertain_since = None
+            if (status.current != announced and status.current == up and
+                    status.count >= (2 if up else 3) and monotonic() >= retry_at):
+                message = "Arma server is up." if up else "Arma server is down."
+                started = datetime.now(timezone.utc)
+                try:
+                    await channel.send(message)
+                except Exception as error:
+                    failures = min(failures + 1, 5)
+                    retry_at = monotonic() + min(300, 30 * 2 ** (failures - 1))
+                    if isinstance(error, (TimeoutError, ConnectionError)) or getattr(error, "status", 0) >= 500:
+                        uncertain_since = (started, up, message)
+                    print(f"Server status post failed; pending retry: {error}", flush=True)
+                else:
+                    announced = up
+                    retry_at = failures = 0
         except Exception as error:
             status.count = 0
             print(f"Server status check or post failed: {error}", flush=True)

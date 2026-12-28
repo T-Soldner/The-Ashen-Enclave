@@ -8,6 +8,21 @@ LINE = f'12:00:00 "TAE_ATTENDANCE_V1|session-a|1|2026,10,31,18,0,0,0|PRESENCE|{U
 
 
 class CollectorTests(unittest.TestCase):
+    def test_identity_preserves_vr_exclusion_across_polls(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "test.rpt"
+            db = connect(Path(root) / "attendance.sqlite3")
+            try:
+                path.write_text("Mission file: Ashen Enclave Training Simulation\nMission world: VR\n"
+                                f'"TAE_IDENTITY_V1|{UID}|69,100|END"\n' + LINE)
+                self.assertEqual(ingest(db,path), 0)
+                self.assertEqual(db.execute("SELECT * FROM observed_players").fetchone()[1], "Ed")
+                with path.open("a") as stream:
+                    stream.write(LINE.replace("|1|","|2|"))
+                self.assertEqual(ingest(db,path), 0)
+            finally:
+                db.close()
+
     def test_training_excluded_across_polls_upgrade_and_mission_change(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "server.rpt"

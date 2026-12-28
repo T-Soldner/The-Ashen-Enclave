@@ -173,6 +173,11 @@ for the full update and approval procedure. This flag is not enabled by copying.
 CURRENT COMMAND LAYOUT (replaces paths in older setup notes)
 Members: /tae help, status, register, clan-apply.
 Staff: /tae-admin help, health, member, transfer, training edit, training status.
+For interrupted training saves, use /tae-admin training edit as an administrator.
+Review certifications and match primaries to the listed live Discord roles.
+Save to reconcile without role writes, then reopen to make any new changes.
+The server status watcher retries failed transitions. Give the bot Read Message
+History in announcements so it can check ambiguous sends before retrying.
 Transfer requires Administrator, a member, a destination and a reason. Group
 changes clear Clan Leader/2IC roles and refresh the roster. Clan limits apply.
 Attendance, ranks and training are preserved. No automatic inactivity removals.

@@ -465,6 +465,31 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.workflow.save_training("admin","1",{"demo"},{"demo"},1)
 
+    async def test_revoked_trainer_does_not_reserve_job(self):
+        with patch.object(self.roles,"actor",side_effect=[(True,set()),(False,set())]):
+            with self.assertRaisesRegex(ValueError,"permissions changed"):
+                await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)
+        self.assertEqual(self.roles.calls,0)
+        self.assertIsNone(self.store.run(lambda db: db.execute("SELECT state FROM training_jobs").fetchone()))
+        await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)
+        self.assertEqual(self.roles.calls,1)
+
+    async def test_admin_recovers_only_reviewed_live_roles_without_replaying(self):
+        self.roles.fail = True
+        with self.assertRaisesRegex(ValueError,"API unavailable"):
+            await self.workflow.save_training("trainer","1",{"medic"},{"medic"},0)
+        with self.assertRaisesRegex(ValueError,"reconciliation"):
+            await self.workflow.save_training("admin","1",{"medic"},{"medic"},0)
+        self.roles.admin = False
+        self.roles.actor_roles = {policy.SECOND}
+        with self.assertRaisesRegex(ValueError,"reconciliation"):
+            await self.workflow.save_training("second","1",{"medic"},set(),0)
+        self.roles.admin = True
+        await self.workflow.save_training("admin","1",{"medic"},set(),0)
+        self.assertEqual(self.roles.calls,1)
+        self.assertEqual(self.store.run(lambda db: db.execute("SELECT state FROM training_jobs").fetchone()[0]),"complete")
+        self.assertEqual(self.store.run(lambda db: policy.training_record(db,GUILD,"1"))["primaries"],[])
+
     async def test_training_recovery_after_lost_response(self):
         self.roles.fail_after = True
         with self.assertRaises(ValueError):
