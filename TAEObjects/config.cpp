@@ -290,6 +290,12 @@ class CfgVehicles {
 		class UserActions { class Detonate; };
 	};
 	class mti_armoury_drones_mse_base: JLTS_UGV_MSE6 {
+		// MTI unpacks each MSE variant with createVehicleCrew, not the deployer's side.
+		side = 2;
+		faction = "TAE_Faction_HouseKarr";
+		editorSubcategory = "TAE_EdSubcat_HouseKarr_Drones";
+		crew = "I_UAV_AI";
+		typicalCargo[] = {"I_UAV_AI"};
 		class UserActions: UserActions {
 			class Detonate: Detonate {
 				condition = "alive this && {cameraOn isEqualTo this} && {'IED' in (this getVariable ['JLTS_mse6_var_configuration',[]])} && {[] call TAE_fnc_canDetonateDroid}";

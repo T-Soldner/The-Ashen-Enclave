@@ -49,7 +49,7 @@ private _step = 0.616 / _perColumn;
 } forEach _catalog;
 private _cancel = ["RscButton", 0.53, 0.89, 0.20, 0.075, "Cancel"] call _create;
 private _apply = ["RscButton", 0.76, 0.89, 0.20, 0.075, "Apply"] call _create;
-_apply ctrlSetTooltip "Changing specializations removes your primary weapon, launcher and backpack and empties your uniform and vest.";
+_apply ctrlSetTooltip "Changing specializations removes your primary weapon, launcher and backpack and empties your uniform and vest. Dropping Droidsmith also removes your UAV terminal.";
 _display setVariable ["TAE_specializationControls", [_rows, _counter, _apply]];
 private _refresh = {
 	params ["_display"];
@@ -76,12 +76,29 @@ _cancel ctrlAddEventHandler ["ButtonClick", {(ctrlParent (_this select 0)) close
 _apply ctrlAddEventHandler ["ButtonClick", {
 	private _display = ctrlParent (_this select 0);
 	(_display getVariable "TAE_specializationContext") params ["_unit", "_gonk"];
-	private _request = [_unit, _gonk, _display getVariable ["TAE_specializationSelection", []]];
+	private _id = diag_frameNo;
+	private _request = [_unit, _gonk, _display getVariable ["TAE_specializationSelection", false], _id];
+	(_display getVariable "TAE_specializationControls") params ["_rows","","_apply"];
+	_apply ctrlEnable false;
+	_apply ctrlSetText "Saving...";
+	{(_x select 0) ctrlEnable false} forEach _rows;
 	if (isMultiplayer) then {
 		_request remoteExecCall ["TAE_fnc_selectSpecializations", 2];
 	} else {
 		_request call TAE_fnc_selectSpecializations;
 	};
-	_display closeDisplay 1;
+	[{
+		params ["_unit","_id"];
+		((_unit getVariable ["TAE_specializationReply",[]]) param [0,-1]) == _id
+	}, {
+		params ["_unit","","_display"];
+		(_unit getVariable "TAE_specializationReply") params ["","_ok","_message"];
+		if (!isNull _display) then {_display closeDisplay ([2,1] select _ok)};
+		hintSilent _message;
+	}, [_unit,_id,_display], 10, {
+		params ["","","_display"];
+		if (!isNull _display) then {_display closeDisplay 2};
+		hintSilent "No server confirmation. Reopen the Gonk to check your selection.";
+	}] call CBA_fnc_waitUntilAndExecute;
 }];
 [_display] call _refresh;

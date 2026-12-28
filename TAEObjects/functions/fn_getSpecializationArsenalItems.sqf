@@ -1,4 +1,6 @@
-params [["_assigned", [], [[]]], ["_engineer", false, [false]]];
+#include "engineer_specs.hpp"
+params [["_assigned", [], [[]]]];
+private _engineer = (TAE_ENGINEER_SPECS arrayIntersect _assigned) isNotEqualTo [];
 
 private _engineerOnly = [
 	"3as_fusioncutter_f", "3as_fusioncutter_splice_magazine", "3as_fusioncutter_magazine",
@@ -44,7 +46,8 @@ private _rules = [
 		"KND_82mm_HE_Carryable", "KND_82mm_Smoke_Carryable", "KND_82mm_Flare_Carryable", "tae_blaster_turret_packed",
 		"tae_autonomous_aa_turret_packed", "tae_autonomous_at_turret_packed", "mti_armoury_mag_paap", "mti_armoury_mag_patp"]],
 	[["suas"], ["tae_seeker_droid_packed", "knd_vehicles_drones_reconDrone_throwable", "ACE_UAVBattery", "I_UavTerminal",
-		"mti_armoury_drones_mse_packed", "mti_armoury_drones_mse_gmc_packed", "mti_armoury_drones_mse_Spyro_packed"]],
+		"mti_armoury_drones_mse_packed"]],
+	[["suas", "demo"], ["mti_armoury_drones_mse_gmc_packed", "mti_armoury_drones_mse_Spyro_packed"]],
 	[["medic"], ["MTI_Medisensor", "adv_aceCPR_AED"]]
 ];
 private _gated = [];

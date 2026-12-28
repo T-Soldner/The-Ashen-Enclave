@@ -1,3 +1,4 @@
+#include "engineer_specs.hpp"
 if (isServer) then {
     TAE_specializationAssignments = createHashMap;
     TAE_specializationCertifications = createHashMap;
@@ -35,6 +36,14 @@ if (isServer) then {
 };
 
 if (hasInterface) then {
+	// UAV connections are local to the operator, even on a dedicated server.
+	["TAE_removeDroidsmithTerminal", {
+		params ["_unit"];
+		if (_unit != player || {!local _unit} || {!alive _unit}) exitWith {};
+		if ((assignedItems _unit) findIf {_x == "I_UavTerminal"} < 0) exitWith {};
+		_unit connectTerminalToUAV objNull;
+		_unit unlinkItem "I_UavTerminal";
+	}] call CBA_fnc_addEventHandler;
 	// Shared GL crates and transfers bypass the specialization arsenal.
 	["CAManBase", "FiredMan", {
 		params ["_unit", "", "", "", "", "_magazine", "_projectile"];
@@ -44,9 +53,16 @@ if (hasInterface) then {
 			hintSilent "RC40 HE requires Droidsmith and Demolitions.";
 		};
 	}] call CBA_fnc_addClassEventHandler;
-    // Wait through briefing, then give the mission's starting loadout time to settle.
+    ["ace_arsenal_displayOpened", {
+        player setVariable ["TAE_manualWearables",true];
+    }] call CBA_fnc_addEventHandler;
+    // Observe manual inventory changes during the initial loadout settling period too.
     [{time > 0 && {!isNull player} && {local player} && {alive player}}, {
-        [{_this call TAE_fnc_applyJoinWearable}, [player], 2] call CBA_fnc_waitAndExecute;
+        player addEventHandler ["InventoryOpened", {
+            (_this # 0) setVariable ["TAE_manualWearables",true];
+            false
+        }];
+        [player] call TAE_fnc_applyJoinWearable;
     }] call CBA_fnc_waitUntilAndExecute;
 	[{
 		if (isNull player || {!alive player}) exitWith {};
@@ -57,7 +73,7 @@ if (hasInterface) then {
 		private _pilot = "pilot" in _keys;
 		private _demo = "demo" in _keys;
 		private _medic = "medic" in _keys;
-		private _engineerSpecs = ["pilot", "demo", "tech"];
+		private _engineerSpecs = TAE_ENGINEER_SPECS;
 		private _engineer = (_engineerSpecs arrayIntersect _keys) isNotEqualTo [];
 		if (!isNil "mti_common_fnc_setUnitTrait") then {
 			{

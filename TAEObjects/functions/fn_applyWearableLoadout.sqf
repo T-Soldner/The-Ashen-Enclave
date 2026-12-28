@@ -13,6 +13,7 @@ if (!local _unit) exitWith {
 };
 
 if !([_unit,_vest] call TAE_fnc_canUseGear && {[_unit,_helmet] call TAE_fnc_canUseGear}) exitWith {};
+if (_unit isEqualTo player) then {_unit setVariable ["TAE_manualWearables",true]};
 
 if (_uniform != "") then {
 	removeUniform _unit;

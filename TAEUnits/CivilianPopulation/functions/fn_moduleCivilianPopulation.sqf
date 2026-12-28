@@ -189,7 +189,7 @@ _logic setVariable ["TAE_populationStarted", true];
         _units pushBack _driver;
         _groups pushBack _group;
         _vehicles pushBack _vehicle;
-        _states pushBack [_driver, [], [], [], 0, 0, _vehicle, true, false];
+        _states pushBack [_driver, [], [], [], 0, 0, _vehicle, true, false, false, 0];
         true
     };
     if !(isClass (configFile >> "CfgVehicles" >> _class)) exitWith {
@@ -233,8 +233,7 @@ _logic setVariable ["TAE_populationStarted", true];
             if (!isNull _group) then {_groups pushBack _group};
             _unit forceWalk true;
             _units pushBack _unit;
-            // Unit, route, active waypoint, destination, departure time, deadline.
-            _states pushBack [_unit, [], [], [], 0, 0, objNull, false, false];
+            _states pushBack [_unit, [], [], [], 0, 0, objNull, false, false, false, 0];
             _footCount = _footCount + 1;
         };
     };
@@ -247,31 +246,117 @@ _logic setVariable ["TAE_populationStarted", true];
     _logic setVariable ["TAE_populationUnits", _units];
     _logic setVariable ["TAE_populationVehicles", _vehicles];
 
+    // Keep simulation changes local to this module's population, not the mission's AI settings.
+    // Four batches per two-second sweep, with independent phases for overlapping modules.
+    private _batch = 1 max (ceil (count _states / 4));
+    private _nextReport = 0;
+    private _lastReport = [];
+    // Mission authors can set TAE_populationManual on an NPC or vehicle to take it over.
+    private _controlled = {
+        params ["_actor"];
+        !local _actor || {isPlayer _actor} || {!isNull (remoteControlled _actor)} ||
+            {_actor getVariable ["TAE_populationManual",false]}
+    };
+    // Waypoint indices can be reused after a Zeus edit. Only remove our own MOVE.
+    private _removePatrol = {
+        params ["_waypoint"];
+        if (_waypoint isEqualTo [] || {isNull (_waypoint # 0)}) exitWith {};
+        private _patrol = (waypoints (_waypoint # 0)) select {waypointName _x == "TAE_CivilianPatrol"};
+        {deleteWaypoint _x} forEachReversed _patrol;
+    };
+    private _stopPatrol = {
+        params ["_unit","_agent","_destination"];
+        if (_destination isEqualTo [] || {!alive _unit} || {!local _unit} ||
+            {isPlayer _unit} || {!isNull (remoteControlled _unit)}) exitWith {};
+        // Don't override an order already issued by the mission or a new leader.
+        private _target = (expectedDestination _unit) param [0,[]];
+        if (_target isEqualTo [] || {_target distance2D _destination > 2}) exitWith {};
+        if (_agent) then {
+            _unit setDestination [getPosATL _unit,"LEADER PLANNED",true];
+        } else {
+            if (local group _unit && {count units group _unit == 1}) then {doStop _unit};
+        };
+    };
+    sleep random 2;
     while {!isNull _logic} do {
+        private _sweepStart = time;
+        private _observers = allPlayers select {!(_x isKindOf "HeadlessClient_F")};
+        private _tiers = [0,0,0,0]; // full, reduced, dormant, externally controlled
         {
-            _x params ["_unit", "_route", "_waypoint", "_destination", "_depart", "_deadline", "_vehicle", "_driving", "_paused"];
+            if (_forEachIndex > 0 && {_forEachIndex mod _batch == 0}) then {sleep 0.5};
+            if (isNull _logic) exitWith {};
+            _x params ["_unit", "_route", "_waypoint", "_destination", "_depart", "_deadline", "_vehicle", "_driving", "_paused", "_sleeping", "_nextUpdate"];
             private _agent = _useAgents && {!_driving};
-            if (!alive _unit) then {continue};
-            if (!local _unit || {isPlayer _unit} || {!isNull (remoteControlled _unit)} ||
-                {!_agent && {!local group _unit}} ||
-                {_driving && {!alive _vehicle || {!local _vehicle} || {driver _vehicle != _unit}}}) then {
-                _x set [8, true];
+            private _external = !alive _unit || {[_unit] call _controlled} ||
+                {!_agent && {!local group _unit || {count units group _unit > 1}}} ||
+                {!_driving && {!isNull objectParent _unit}} ||
+                {_driving && {!alive _vehicle || {!local _vehicle} || {driver _vehicle != _unit} ||
+                    {count crew _vehicle > 1} || {_vehicle getVariable ["TAE_populationManual",false]}}};
+            // Wake at 1 km, sleep beyond 1.1 km. Never freeze moving traffic or
+            // take ownership of an entity already disabled by another system.
+            private _range = if (_sleeping) then {1000} else {1100};
+            private _position = if (_external) then {[]} else {getPosATL _unit};
+            private _nearby = if (_external) then {[]} else {_observers inAreaArray [_position,_range,_range,0,false]};
+            private _far = !_external && {_nearby isEqualTo []};
+            if (_sleeping && {!_far}) then {
+                if (_driving && {!isNull _vehicle}) then {_vehicle enableSimulationGlobal true};
+                if (!isNull _unit) then {_unit enableSimulationGlobal true};
+                _x set [9,false];
+                _x set [10,0];
+                if (!_external && {_destination isNotEqualTo []}) then {
+                    _deadline = time + (120 max ((_unit distance2D _destination) * 3));
+                    _x set [5,_deadline];
+                };
+            };
+            if (_external) then {
+                if (alive _unit) then {_tiers set [3,(_tiers # 3) + 1]};
+                if (!_paused) then {
+                    [_unit,_agent,_destination] call _stopPatrol;
+                    [_waypoint] call _removePatrol;
+                    _x set [1, []];
+                    _x set [2, []];
+                    _x set [8, true];
+                };
                 continue
             };
             if (_paused) then {
-                if (_waypoint isNotEqualTo [] && {_waypoint in waypoints group _unit}) then {deleteWaypoint _waypoint};
-                _x set [1, []];
-                _x set [2, []];
+                // Remote control may have prevented stopping the old order on takeover.
+                [_unit,_agent,_destination] call _stopPatrol;
                 _x set [3, []];
                 _x set [4, time + 2];
                 _x set [8, false];
+                _x set [10,0];
                 continue
+            };
+            if (_far) then {
+                if (!_sleeping && {simulationEnabled _unit} && {_driving || {isTouchingGround _unit}} &&
+                    {!_driving || {simulationEnabled _vehicle && {(vectorMagnitude (velocity _vehicle)) < 0.3}}}) then {
+                    _unit enableSimulationGlobal false;
+                    if (_driving) then {_vehicle enableSimulationGlobal false};
+                    _x set [9,true];
+                    _sleeping = true;
+                };
+                if (_sleeping) then {
+                    _tiers set [2,(_tiers # 2) + 1];
+                    continue
+                };
+                // Let moving vehicles finish their current leg without issuing new orders.
+                _tiers set [1,(_tiers # 1) + 1];
+                continue
+            };
+            if ((_nearby inAreaArray [_position,500,500,0,false]) isEqualTo []) then {
+                _tiers set [1,(_tiers # 1) + 1];
+                if (time < _nextUpdate) then {continue};
+                _x set [10,time + 8];
+            } else {
+                _tiers set [0,(_tiers # 0) + 1];
+                _x set [10,0];
             };
             if (_driving) then {_vehicle limitSpeed 50;};
             if (_destination isNotEqualTo []) then {
                 private _arrived = _unit distance2D _destination < (if (_driving) then {10} else {4});
                 if (_arrived || {time > _deadline}) then {
-                    if (_waypoint isNotEqualTo []) then {deleteWaypoint _waypoint;};
+                    [_waypoint] call _removePatrol;
                     _x set [2, []];
                     _x set [3, []];
                     private _pause = if (_arrived && {random 100 < _pauseChance}) then {15 + random 105} else {0};
@@ -297,7 +382,7 @@ _logic setVariable ["TAE_populationStarted", true];
                         if (_agent) then {
                             _unit setDestination [_point, "LEADER PLANNED", true];
                         } else {
-                            _wp = (group _unit) addWaypoint [_point, 0];
+                            _wp = (group _unit) addWaypoint [_point, 0, -1, "TAE_CivilianPatrol"];
                             _wp setWaypointType "MOVE";
                             _wp setWaypointSpeed "LIMITED";
                             _wp setWaypointCompletionRadius (if (_driving) then {8} else {3});
@@ -311,10 +396,29 @@ _logic setVariable ["TAE_populationStarted", true];
                 };
             };
         } forEach _states;
-        sleep 2;
+        _logic setVariable ["TAE_populationTiers",_tiers];
+        if (time >= _nextReport && {_tiers isNotEqualTo _lastReport}) then {
+            diag_log format ["[TAE] Civilian tiers at %1: full/reduced/dormant/external=%2",_center,_tiers];
+            _lastReport = _tiers;
+            _nextReport = time + 60;
+        };
+        sleep (0.1 max (_sweepStart + 2 - time));
     };
-    // No automatic replacement of casualties. Deleting the module cleans its units.
-    if (isNull _logic) then {{deleteVehicle _x;} forEach _units;};
-    {deleteVehicle _x;} forEach _vehicles;
+    // Release our simulation locks even if Zeus deletes an area mid-sweep.
+    {
+        private _unit = _x # 0;
+        private _vehicle = _x # 6;
+        [_x # 2] call _removePatrol;
+        if (_x # 9) then {
+            if (!isNull _vehicle) then {_vehicle enableSimulationGlobal true};
+            if (!isNull _unit) then {_unit enableSimulationGlobal true};
+        };
+        if (!isNull _unit && {[_unit] call _controlled}) then {continue};
+        if (!isNull _unit && {!isNull group _unit} && {count units group _unit > 1}) then {continue};
+        if (!isNull _vehicle && {!local _vehicle || {_vehicle getVariable ["TAE_populationManual",false]} ||
+            {(crew _vehicle - [_unit]) isNotEqualTo []}}) then {continue};
+        if (!isNull _unit) then {deleteVehicle _unit};
+        if (!isNull _vehicle) then {deleteVehicle _vehicle};
+    } forEach _states;
     {if (!isNull _x && {units _x isEqualTo []}) then {deleteGroup _x;};} forEach _groups;
 };

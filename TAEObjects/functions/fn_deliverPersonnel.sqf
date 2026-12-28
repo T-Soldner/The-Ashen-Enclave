@@ -18,9 +18,33 @@ if !((_unit getVariable ["TAE_assignedSpecializations", 0]) isEqualTo _keys) the
 };
 private _access = TAE_personnelAccess getOrDefault [_uid,["fd",""]];
 private _delivery = [_owner,_uid,_trained,_preset,_status,_access];
-if (_delivery isEqualTo (_unit getVariable ["TAE_personnelDelivery",[]])) exitWith {};
-_unit setVariable ["TAE_personnelDelivery",_delivery];
 private _target = if (_owner == 2) then {false} else {_owner};
+private _foundling = (_access param [0,""]) == "fd" && {_access param [2,false,[true]]};
+private _receipt = [_owner, _preset, _foundling];
+if (_delivery isEqualTo (_unit getVariable ["TAE_personnelDelivery",[]])) exitWith {
+    // A client outcome is diagnostic only. Never use it to grant permissions.
+    if (_unit getVariable ["TAE_wearablePending",false]) then {
+        private _ack = _unit getVariable ["TAE_wearableReceipt",[]];
+        if (_ack isEqualTypeParams [0,[],true,""] && {(_ack select [0,3]) isEqualTo _receipt}) exitWith {
+            _unit setVariable ["TAE_wearablePending",false];
+            diag_log format ["[TAE Wearables] %1 owner %2 application: %3",name _unit,_owner,_ack # 3];
+        };
+        if (diag_tickTime >= (_unit getVariable ["TAE_wearableDeadline",0])) exitWith {
+            _unit setVariable ["TAE_wearablePending",false];
+            diag_log format ["[TAE Wearables] %1 owner %2 no application confirmation",name _unit,_owner];
+        };
+        _unit setVariable ["TAE_gearAccess",_access,_target];
+        _unit setVariable ["TAE_joinWearablePreset",_preset,_target];
+    };
+};
+private _previous = _unit getVariable ["TAE_personnelDelivery",[]];
+if ((_previous select [0,2]) isNotEqualTo [_owner,_uid] || {(_previous param [3,[]]) isNotEqualTo _preset} ||
+    {((_previous param [5,[]]) param [2,false,[true]]) isNotEqualTo _foundling}) then {
+    _unit setVariable ["TAE_wearableReceipt",[]];
+    _unit setVariable ["TAE_wearablePending",_foundling || {_preset isEqualTypeParams ["","",""]}];
+    _unit setVariable ["TAE_wearableDeadline",diag_tickTime + 110];
+};
+_unit setVariable ["TAE_personnelDelivery",_delivery];
 _unit setVariable ["TAE_gearAccess",_access,_target];
 _unit setVariable ["TAE_joinWearablePreset",_preset,_target];
 _unit setVariable ["TAE_trainedSpecializations",_trained,_target];

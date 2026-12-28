@@ -1,7 +1,8 @@
 params ["_unit"];
-if (!hasInterface || {_unit != player} || {!local _unit} || {!alive _unit}) exitWith {};
+if (!hasInterface || {_unit != player} || {!local _unit} || {!alive _unit} ||
+    {_unit getVariable ["TAE_manualWearables",false]}) exitWith {false};
 private _access = _unit getVariable ["TAE_gearAccess",[]];
-if ((_access param [0,""]) != "fd" || {!(_access param [2,false,[true]])}) exitWith {};
+if ((_access param [0,""]) != "fd" || {!(_access param [2,false,[true]])}) exitWith {false};
 
 // Use the TFAR base radio, not the numbered instance in the ACE export.
 private _kit = [
@@ -35,5 +36,7 @@ if (([0,2,3,4,5,8] findIf {
 }) >= 0 || {headgear _unit != (_kit select 6)}) exitWith {
     _unit setUnitLoadout [_before,false];
     systemChat "Foundling kit unavailable. Restoring starting equipment.";
+    false
 };
 [_unit,"TAE_Insignia_House_Karr"] call BIS_fnc_setUnitInsignia;
+true

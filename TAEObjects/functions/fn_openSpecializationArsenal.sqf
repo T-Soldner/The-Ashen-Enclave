@@ -2,7 +2,7 @@ params ["_unit"];
 if (!hasInterface || {_unit != player} || {!alive _unit} || {!isNull objectParent _unit} ||
 	{!isNil "ace_arsenal_camera"}) exitWith {};
 
-private _items = [_unit getVariable ["TAE_assignedSpecializations", []], _unit getUnitTrait "Engineer"]
+private _items = [_unit getVariable ["TAE_assignedSpecializations", []]]
 	call TAE_fnc_getSpecializationArsenalItems;
 if (isNil "_items" || {!(_items isEqualType [])} || {_items isEqualTo []}) exitWith {
 	diag_log "[TAE Arsenal] Specialization filter returned no items.";
@@ -18,4 +18,5 @@ if (isNull _localBox) then {
 };
 [_localBox, true, false] call ace_arsenal_fnc_removeVirtualItems;
 [_localBox, _items, false] call ace_arsenal_fnc_addVirtualItems;
+_unit setVariable ["TAE_manualWearables",true];
 [_localBox, _unit, false] call ace_arsenal_fnc_openBox;

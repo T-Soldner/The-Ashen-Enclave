@@ -16,6 +16,12 @@ private _defaults = createHashMap;
     _active set [_x,_selected];
     _defaults set [_x,_primary];
     _trained set [_x,_certs];
+    // Upgrade Fade's old Freelancer preset without changing an explicit alternate vest.
+    if ((_preset param [2,""]) == "tae_fade_helmet" &&
+        {toLower (_preset param [1,""]) in ["","tae_karr_armor_medium_ma"]}) then {
+        _preset = +_preset;
+        _preset set [1,"tae_fade_armor"];
+    };
     _gear set [_x,_preset];
     _access set [_x,_y param [3,["fd",""]]];
 } forEach _records;
