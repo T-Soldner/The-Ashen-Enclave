@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.6.16 - December 28, 2026
+
+- Fixed a bug that could leave players without their custom armor when they joined at the same time.
+- Automatic armor and Foundling kits no longer overwrite gear you choose while joining.
+- The specialization Gonk now confirms saved changes. Clear all selections to return to Standard Equipment.
+- The Fusion Cutter now requires an active Tech, Demolitions or Pilot specialization.
+- MSE-6 droids now deploy as Independent. The arsenal requires both Droidsmith and Demolitions for the explosive GMC and Spyro variants.
+- Dropping Droidsmith at the Gonk now disconnects your drone and removes your equipped UAV terminal.
+- The DSH-1 Probe Droid now deploys 1.5 seconds after you throw it, not while you prime it. Unsafe throws return the droid if you have room.
+- Reduced the performance impact of distant civilians. Patrol orders pause when a player or Zeus takes control.
+
 ## 1.3.6.15 - December 24, 2026
 
 - Fixed an error that could prevent both pedestrians and vehicles from spawning in civilian population areas with traffic enabled.
