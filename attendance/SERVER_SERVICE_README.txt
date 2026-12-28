@@ -84,7 +84,7 @@ installer on the development PC. No software download or service manager needed.
    Never send either in chat. A PIN is not a Windows account password.
 5. After setup succeeds, start:
    powershell -NoProfile -ExecutionPolicy Bypass -File D:\TAEAttendance\service\Manage-Background.ps1 -Action Start
-6. Check the bot is online and run /tae-admin health. Check recent log output:
+6. Open /tae-admin dashboard > Sync and review > Health. Check recent log output:
    Get-Content D:\TAEAttendance\logs\bot.log -Tail 15
    Get-Content D:\TAEAttendance\logs\watcher.log -Tail 15
 
@@ -172,12 +172,19 @@ for the full update and approval procedure. This flag is not enabled by copying.
 
 CURRENT COMMAND LAYOUT (replaces paths in older setup notes)
 Members: /tae help, status, register, clan-apply.
-Staff: /tae-admin help, health, member, transfer, training edit, training status.
+Staff: /tae-admin dashboard, transfer, training edit. See /tae help for shortcuts.
 For interrupted training saves, use /tae-admin training edit as an administrator.
 Review certifications and match primaries to the listed live Discord roles.
 Save to reconcile without role writes, then reopen to make any new changes.
 The server status watcher retries failed transitions. Give the bot Read Message
 History in announcements so it can check ambiguous sends before retrying.
+
+Workshop announcements (live workflow only): HV-0C checks Steam every 5 minutes.
+After HTTP 429 it waits 10, 20, 40, then 60 minutes between checks. A longer
+Steam Retry-After overrides that wait for one check, up to 24 hours. The first
+successful check restores the 5-minute interval. Look for "Workshop:" in bot.log
+to see the delay and recovery. This does not pause the Arma status checks.
+
 Transfer requires Administrator, a member, a destination and a reason. Group
 changes clear Clan Leader/2IC roles and refresh the roster. Clan limits apply.
 Attendance, ranks and training are preserved. No automatic inactivity removals.
@@ -209,7 +216,7 @@ wait about two minutes. Do NOT manually start the workers before checking:
   Get-ScheduledTask -TaskName 'TAE Attendance*' | Select-Object TaskName,State
   Get-Content D:\TAEAttendance\logs\bot.log -Tail 10
   Get-Content D:\TAEAttendance\logs\watcher.log -Tail 10
-Then /tae-admin health in Discord. Verify a NEW startup/connected entry and watcher
-startup after the reboot, not merely old healthy logs. Task Running alone does
+Then open /tae-admin dashboard > Sync and review > Health in Discord. Verify a NEW
+bot connection and watcher startup after the reboot. Task Running alone does
 not prove connectivity. Existing Bot/Watcher tasks can be tested now. Installing
 the NEW weekly Backup task remains pending until the Windows password is available.

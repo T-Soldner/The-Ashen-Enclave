@@ -4,10 +4,17 @@ import html
 import re
 import sqlite3
 from contextlib import closing
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from math import ceil
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 URL = "https://steamcommunity.com/sharedfiles/filedetails/changelog/3690951630"
 BASELINE = (1, 3, 6, 14)
+POLL_SECONDS = 5 * 60
+MAX_BACKOFF_SECONDS = 60 * 60
+MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60
 
 
 def releases(page):
@@ -28,6 +35,25 @@ def releases(page):
 def fetch():
     with urlopen(URL, timeout=20) as response:
         return releases(response.read(2_000_000).decode("utf-8"))
+
+
+def _retry_after_seconds(value):
+    """Retry-After can be a number of seconds or an HTTP date."""
+    if not value:
+        return 0
+    value = value.strip()
+    try:
+        if re.fullmatch(r"[0-9]+", value):
+            seconds = int(value)
+        else:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            seconds = ceil((deadline - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    # A broken header must not put the watcher to sleep indefinitely.
+    return max(0, min(seconds, MAX_RETRY_AFTER_SECONDS))
 
 
 def message(version, notes):
@@ -54,6 +80,7 @@ def record(path, version, message_id=None):
 async def watch(client, path, guild_id, channel_id):
     await client.wait_until_ready()
     print("Workshop announcements enabled for releases after v1.3.6.14.", flush=True)
+    interval = POLL_SECONDS
     while not client.is_closed():
         try:
             channel = client.get_channel(channel_id)
@@ -62,7 +89,22 @@ async def watch(client, path, guild_id, channel_id):
             permissions = channel.permissions_for(channel.guild.me)
             if not permissions.view_channel or not permissions.send_messages:
                 raise PermissionError("Cannot post announcements")
-            for number, notes in await asyncio.to_thread(fetch):
+            try:
+                updates = await asyncio.to_thread(fetch)
+            except HTTPError as error:
+                with error:
+                    if error.code != 429:
+                        raise
+                    requested = _retry_after_seconds((error.headers or {}).get("Retry-After"))
+                interval = min(interval * 2, MAX_BACKOFF_SECONDS)
+                delay = max(interval, requested)
+                print(f"Workshop: Steam rate limited (HTTP 429). Retrying in {delay} seconds.", flush=True)
+                await asyncio.sleep(delay)
+                continue
+            if interval != POLL_SECONDS:
+                print("Workshop: Steam check succeeded. Resuming 5-minute polling.", flush=True)
+                interval = POLL_SECONDS
+            for number, notes in updates:
                 version = ".".join(map(str, number))
                 if not await asyncio.to_thread(record, path, version):
                     continue
@@ -75,4 +117,4 @@ async def watch(client, path, guild_id, channel_id):
                 print(f"Posted Workshop v{version} announcement.", flush=True)
         except Exception as error:
             print(f"Workshop announcement check failed: {type(error).__name__}: {error}", flush=True)
-        await asyncio.sleep(300)
+        await asyncio.sleep(interval)
