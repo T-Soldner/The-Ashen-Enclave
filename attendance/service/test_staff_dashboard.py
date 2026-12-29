@@ -61,6 +61,30 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
                         form = await self.form(section,option.value)
                         self.assertLessEqual(len(form.to_dict()["components"]),5)
 
+    async def test_clan_base_set_preview_keeps_live_editor_separate(self):
+        self.client._connection.user = Obj(id=7)
+        channel = Mock(spec=discord.TextChannel, id=42, guild=self.guild, mention="#about")
+        self.click.guild = Obj(get_channel=lambda _: channel)
+        message = Obj(content="## Clans & Freelancers\nExisting text", author=Obj(id=7), edit=AsyncMock())
+        channel.fetch_message = AsyncMock(return_value=message)
+        sections = await self.sections("tae-maintenance")
+        posts = next(s for s in sections if getattr(s, "placeholder", None) == "Panels and posts")
+        form = await self.form(posts, "about-us")
+        fields = {p.name: field for p, field in form.fields}
+        fields["channel"]._values = [channel]
+        fields["section"]._values = ["Clans & Freelancers"]
+        await form.on_submit(self.click)
+        channel.fetch_message.assert_awaited_once_with(1582584603024298005)
+        editor, preview = self.click.response.send_message.call_args.kwargs["view"].children
+        await editor.callback(self.click)
+        self.assertEqual(self.click.response.send_modal.call_args.args[0].body.default, "Existing text")
+        self.assertEqual(preview.label, "Preview clan base sets")
+        await preview.callback(self.click)
+        draft = self.click.response.send_modal.call_args.args[0].body.default
+        self.assertIn("**Armor:** TGF Traditional, Medium, Battle, Recon, or LS Traditional", draft)
+        self.assertIn("**Helmet:** TGF Traditional or LS Traditional", draft)
+        message.edit.assert_not_awaited()
+
     async def test_about_bulk(self):
         self.client._connection.user = Obj(id=7)
         click = self.click
@@ -88,6 +112,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
             preview = click.followup.send.call_args.kwargs
             self.assertEqual(len(preview["embeds"]), 5)
             self.assertLess(sum(map(len, preview["embeds"])), 6000)
+            self.assertIn("**Clan base sets**", preview["embeds"][3].description)
             self.assertFalse(any(m.edit.called for m in messages))
             choice = preview["view"].children[int(action == "cancel")]
             click.data = {"custom_id": choice.custom_id}

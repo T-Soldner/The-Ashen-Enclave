@@ -1120,6 +1120,16 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
         "Clans & Freelancers": "1582584603024298005",
         "Training & Specializations": "1582584603963686925",
     }
+    clans_about_text = (
+        "Clans are small teams within House Karr. Joining one is optional: Freelancers are welcome to play with the unit.\n\n"
+        "To start a clan, bring **six players**, a Star Wars-friendly name, and a logo or crest to an Enclave Elder. "
+        "Once formed, a clan must maintain **at least four active players**. Standard clans cap at **eight members**; "
+        "Shyyyo Flight caps at **four**.\n\n"
+        "**Clan base sets**\n"
+        "Clans can request a shared color palette and choose from these models for their base set:\n"
+        "- **Armor:** TGF Traditional, Medium, Battle, Recon, or LS Traditional\n"
+        "- **Helmet:** TGF Traditional or LS Traditional"
+    )
 
     class AboutUsEditor(discord.ui.Modal, title="Edit About Us Post"):
         def __init__(self, message, heading, body, separator):
@@ -1188,20 +1198,24 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             view = discord.ui.View(timeout=300)
             button = discord.ui.Button(label="Open editor",style=discord.ButtonStyle.primary)
 
-            async def open_editor(click, template=False):
+            async def open_editor(click, draft=body.lstrip("\n")):
                 if click.guild_id != guild_id or click.user.id != interaction.user.id or not click.permissions.administrator:
                     return await click.response.send_message("Administrator permission required.",ephemeral=True)
-                draft = personnel_ui.training_about_text() if template else body.lstrip("\n")
                 await click.response.send_modal(AboutUsEditor(message,heading,draft,separator))
 
             button.callback = open_editor
             view.add_item(button)
-            if heading == "Training & Specializations":
-                async def preview_training(click):
-                    await open_editor(click, template=True)
+            templates = {
+                "Training & Specializations": ("Preview current point system", personnel_ui.training_about_text()),
+                "Clans & Freelancers": ("Preview clan base sets", clans_about_text),
+            }
+            if heading in templates:
+                label, draft = templates[heading]
+                async def preview_template(click):
+                    await open_editor(click, draft)
 
-                preview = discord.ui.Button(label="Preview current point system")
-                preview.callback = preview_training
+                preview = discord.ui.Button(label=label)
+                preview.callback = preview_template
                 view.add_item(preview)
             await interaction.response.send_message(f"Edit **{heading}** in {channel.mention}.",view=view,ephemeral=True)
             return
@@ -1219,11 +1233,7 @@ def build_client(discord, app_commands, store, guild_id, loa_channel_id=None, bo
             "- **Mandalorian:** Custom armor\n"
             "- **Mandalorian Veteran:** Custom backpack\n\n"
             f"See <#1477486340625924212> for rank requirements and <#{promotions.CUSTOM_ASSETS_CHANNEL}> to submit a request.",
-            "**Clans & Freelancers**\n"
-            "Clans are small teams within House Karr. Joining one is optional: Freelancers are welcome to play with the unit.\n\n"
-            "To start a clan, bring **six players**, a Star Wars-friendly name, and a logo or crest to an Enclave Elder. "
-            "Once formed, a clan must maintain **at least four active players**. Standard clans cap at **eight members**; "
-            "Shyyyo Flight caps at **four**. Clans can request a shared armor style and color palette.",
+            "**Clans & Freelancers**\n" + clans_about_text,
             "**Training & Specializations**\n" + personnel_ui.training_about_text(),
         )
         if not confirm:
