@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6.17 - December 28, 2026
+
+- Fixed the Mining Guild LA-S (Z-6) so it uses the correct armed aircraft in Eden and Zeus.
+- Losing Droidsmith during a live personnel update now disconnects your drone and removes your equipped UAV terminal.
+- Live personnel updates now remove your equipped Fusion Cutter if you no longer have Tech, Demolitions or Pilot active.
+- Prevented automatic armor from running twice when both the mission and the mod equip you on join.
+
 ## 1.3.6.16 - December 28, 2026
 
 - Fixed a bug that could leave players without their custom armor when they joined at the same time.
