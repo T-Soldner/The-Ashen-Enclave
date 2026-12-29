@@ -191,8 +191,8 @@ Earlier references below to Training Tracker mean this same renamed managed tab.
   Specializations content, colors and legacy qualifications are left untouched.
 - Do not alter the stable attendance backend or its row mappings.
 
-Before the FIRST personnel Sheet write, run `/tae roster-sync` and inspect the
-attached before/after preview. Then run `/tae roster-sync confirm:True` within
+Before the FIRST personnel Sheet write, run `/tae-maintenance roster-sync` and inspect the
+attached before/after preview. Then run `/tae-maintenance roster-sync confirm:True` within
 15 minutes. The preview must belong to the same authorized trainer and still
 match the current data. Other authorized trainers cannot approve your preview.
 
@@ -213,10 +213,30 @@ flow: use the bot as the single writer for the managed areas, and do not manuall
 edit/rearrange them during synchronization. Both roster and training changes use
 one native Sheets batch, followed by read-back verification.
 
-More than 41 Freelancers needs an approved layout expansion. Future clans can be
-added in the central CLANS configuration, but also need an explicit roster mapping
-and display styling before personnel Sheet writes resume; no names are silently
-discarded when adding a group.
+More than 41 Freelancers needs an approved layout expansion. Register future
+clans in `clan_training.CLAN_CONFIG` as inactive first. Only active entries
+appear in `CLANS`. New ground clans need a roster column and display styling.
+
+### Clan Kell: staged, not recruiting
+
+Kell is disabled. Neither the role nor six members activate it. The existing
+role replaces the former "Unnamed Clan" placeholder; do not add a second ID.
+While Kell is inactive, leave H10 as `Clan` and K41 empty. The bot does not
+manage these cells or the H12:H19 member slots.
+Operations Tracker has a future sort position after Rook, not a membership list.
+
+After a sixth member is confirmed **and the unit owner explicitly approves launch**:
+
+1. Recheck the barracks permissions, bot role hierarchy and current role holders.
+   Verify Unit Roster H12:H19 and K41 are empty. Change H10 from `Clan` to
+   `Clan Kell` and add `[370] Kell Net, Clan Kell` at K41.
+2. Enable the Kell entry, update the active-clan expectations in tests, test,
+   rebuild the service bundle and deploy. Review an administrator
+   `/tae-maintenance roster-sync` preview, including Discord role corrections,
+   before confirming the expanded roster. Stop on unexpected changes.
+3. Only transfer approved members. Assign Leader and Second **after** transfers,
+   which clear leadership roles. Verify the roster and both trackers. The eight
+   places include both officers.
 
 ## Deployment Tomorrow
 

@@ -10,11 +10,14 @@ LEADER = 1477486340051570794
 SECOND = 1477486340051570793
 ADVISOR = 1477486340030333094
 PLANNING_CHANNEL = 1477486341691408487
-CLANS = {
-    "acklay": {"name":"Acklay", "role":1477486340080799945, "channel":1549895011401728030, "limit":8},
-    "rook": {"name":"Rook", "role":1477486340080799943, "channel":1477486341469241555, "limit":8},
-    "shyyyo": {"name":"Shyyyo", "role":1510404359228362934, "channel":1510405139746525184, "limit":4},
+CLAN_CONFIG = {
+    "acklay": {"name":"Acklay", "role":1477486340080799945, "channel":1549895011401728030, "limit":8, "active":True},
+    "rook": {"name":"Rook", "role":1477486340080799943, "channel":1477486341469241555, "limit":8, "active":True},
+    "kell": {"name":"Kell", "role":1477486340080799944, "channel":1561130670485409934, "limit":8, "active":False},
+    "shyyyo": {"name":"Shyyyo", "role":1510404359228362934, "channel":1510405139746525184, "limit":4, "active":True},
 }
+# Only an approved deployment activates a clan, never a headcount or a Discord role.
+CLANS = {key: clan for key, clan in CLAN_CONFIG.items() if clan["active"]}
 # key: (display name, primary point cost, Discord primary-role ID)
 SPECIALIZATIONS = {
     "phoenix":("Rising Phoenix",4,1477486340051570792),
@@ -93,7 +96,7 @@ def now():
 
 
 def clan_reviewer(admin, roles, clan):
-    return bool(admin or (LEADER in roles and CLANS[clan]["role"] in roles))
+    return clan in CLANS and bool(admin or (LEADER in roles and CLANS[clan]["role"] in roles))
 
 
 def trainer_allowed(admin, roles):

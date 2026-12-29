@@ -7,10 +7,10 @@ import clan_training
 GROUP_ID = 1483591829
 GROUP_TITLE = "Attendance clan groups"
 HEADERS = ["Backend member label", "Discord group"]
-ROLE_NAMES = {"clan acklay":"Clan Acklay", "clan rook":"Clan Rook",
-              "shyyyo flight":"Shyyyo Flight", "freelance mandalorians":"Freelancers"}
 ROLE_IDS = {clan["role"]:("Shyyyo Flight" if key == "shyyyo" else "Clan "+clan["name"])
             for key,clan in clan_training.CLANS.items()}
+ROLE_NAMES = {label.casefold(): label for label in ROLE_IDS.values()}
+ROLE_NAMES["freelance mandalorians"] = "Freelancers"
 ROLE_IDS[clan_training.FREELANCER] = "Freelancers"
 
 

@@ -11,6 +11,7 @@ from sheets_read_test import BASE, SPREADSHEET_ID, get_json
 from attendance import UTC
 
 ROSTER_ID = 1601819345
+GROUND_COLUMNS = {"acklay": 2, "rook": 5, "kell": 8}
 TRAINING_ID = 1483591831
 TRAINING_TITLE = "Specialization Tracker"
 TRAINING_ARCHIVE_ID = 1483591832
@@ -215,18 +216,27 @@ def member_order(name, identifier, roles=None, *, clan=False):
     return leadership, rank, character, str(identifier)
 
 
+def roster_layout_ready():
+    return {"acklay", "rook", "shyyyo"} <= policy.CLANS.keys() <= (GROUND_COLUMNS.keys() | {"shyyyo"})
+
+
 def roster_cells(members,values):
     from reserve_preview import RESERVE_ROLE
 
-    if set(policy.CLANS) != {"acklay","rook","shyyyo"}:
+    if not roster_layout_ready():
         raise ValueError("A new clan needs an explicit roster-section mapping before Sheet writes; no members will be omitted.")
-    headers = {(10,2):"Clan Acklay",(10,5):"Clan Rook",(34,2):"Flight Lead",(36,2):"Shyyyo Flight",(2,14):"Freelancers"}
+    columns = {key: col for key,col in GROUND_COLUMNS.items() if key in policy.CLANS}
+    headers = {(10,col):"Clan " + policy.CLANS[key]["name"] for key,col in columns.items()}
+    headers.update({(34,2):"Flight Lead",(36,2):"Shyyyo Flight",(2,14):"Freelancers"})
     if any(cell(values,r,c) != value for (r,c),value in headers.items()):
         raise ValueError("Unit Roster layout changed. Header/section mappings need review; no cells changed.")
     if len({str(member["id"]) for member in members}) != len(members):
         raise ValueError("Duplicate Discord identities in roster snapshot.")
     members = [member for member in members if RESERVE_ROLE not in member["roles"]]
-    managed = [(r,2) for r in range(12,20)] + [(r,5) for r in range(12,20)] + [(r,14) for r in range(4,45)] + [(35,2)] + [(r,2) for r in range(38,41)]
+    slots = {key:[(r,col) for r in range(12,20)] for key,col in columns.items()}
+    slots["freelancers"] = [(r,14) for r in range(4,45)]
+    managed = [position for positions in slots.values() for position in positions]
+    managed += [(35,2)] + [(r,2) for r in range(38,41)]
     normalize = lambda name: re.sub(r"^\[[^]]+\]\s*","",str(name)).strip().casefold()
     old_names = {normalize(cell(values,r,c)) for r,c in managed if cell(values,r,c)}
     for member in members:
@@ -268,8 +278,6 @@ def roster_cells(members,values):
     flight_others = [entry for entry in flight if entry not in flight_leaders]
     if len(flight_others) > 3:
         raise ValueError("Shyyyo has three member rows plus its Flight Lead row. Assign the leader or approve a layout expansion before writing.")
-    slots = {"acklay":[(r,2) for r in range(12,20)],"rook":[(r,5) for r in range(12,20)],
-             "freelancers":[(r,14) for r in range(4,45)]}
     desired = {}
     for key,positions in slots.items():
         entries = buckets[key]
@@ -314,8 +322,7 @@ def training_plan(db,google,guild,members,tab_exists,tab_title=TRAINING_TITLE,*,
 
     by_id = {str(member["id"]):member for member in members}
     reservists = {uid for uid, member in by_id.items() if RESERVE_ROLE in member["roles"]}
-    # Add new entries in creation order. Pending clans are tracker-only.
-    clans = {"unnamed": {"name": "Unnamed Clan", "role": 1477486340080799944}, **policy.CLANS}
+    clans = policy.CLANS
     clan_order = ["acklay", "rook", *(key for key in clans if key not in {"acklay","rook","shyyyo"}),
                   "shyyyo", "freelancers"]
     sheet_id = TRAINING_ARCHIVE_ID if archived else TRAINING_ID
@@ -433,7 +440,7 @@ def prepare(db,google,guild,members):
     if not archive and any(tab["title"] == TRAINING_ARCHIVE_TITLE for tab in tabs.values()):
         raise ValueError("Archived Specializations exists under an unexpected ID; it will not be overwritten.")
     plans = []
-    if set(policy.CLANS) == {"acklay", "rook", "shyyyo"}:
+    if roster_layout_ready():
         plans.append(roster_plan(google,members))
     roster_request = plans[0] if plans else {"after":{}}
     merges = next(sheet.get("merges",[]) for sheet in metadata["sheets"] if sheet["properties"]["sheetId"] == ROSTER_ID)

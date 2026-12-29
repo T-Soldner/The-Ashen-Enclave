@@ -189,6 +189,8 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         await interaction.response.defer(ephemeral=True,thinking=True)
         try:
             row = await db(lambda connection: policy.clan_request(connection,identifier,guild_id))
+            if row["clan"] not in policy.CLANS:
+                raise ValueError("This clan is not active.")
             await destination(policy.CLANS[row["clan"]]["channel"],row["clan"])
             if accept:
                 name = await workflow.approve(interaction.user.id,identifier)
@@ -208,7 +210,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         if interaction.guild_id != guild_id or not interaction.message or interaction.message.author.id != client.user.id:
             raise ValueError("Unrecognized clan application post.")
         found = await db(lambda connection: connection.execute("SELECT id,clan FROM clan_requests WHERE guild=? AND message=?",(str(guild_id),str(interaction.message.id))).fetchone())
-        if not found or interaction.channel_id != policy.CLANS[found[1]]["channel"]:
+        if not found or found[1] not in policy.CLANS or interaction.channel_id != policy.CLANS[found[1]]["channel"]:
             raise ValueError("This post does not match a stored clan application.")
         await workflow.clan_authorize(interaction.user.id,found[1])
         return found[0]
@@ -301,6 +303,8 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                 if interaction.user.id != self.member:
                     await failure(interaction,ValueError("Open your own clan application."))
                     return
+                if select.values[0] not in policy.CLANS:
+                    return await failure(interaction,ValueError("This clan is not active."))
                 await interaction.response.send_modal(Application(self.member,select.values[0]))
             select.callback = choose
             self.add_item(select)
@@ -317,7 +321,7 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
         except Exception as error:
             await failure(interaction,error)
 
-    @public.command(name="clan-apply",description="Apply to Acklay, Rook or Shyyyo; the entire destination clan will see your answer")
+    @public.command(name="clan-apply",description="Apply to an active clan or flight; the entire destination group will see your answer")
     @app_commands.checks.cooldown(1,60,key=lambda interaction: interaction.user.id)
     async def clan_apply(interaction: discord.Interaction):
         try:
