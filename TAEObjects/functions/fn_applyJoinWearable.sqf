@@ -2,7 +2,7 @@ params [["_unit", objNull, [objNull]]];
 if (!hasInterface || {isNull _unit} || {!(missionNamespace getVariable ["TAE_autoJoinWearables",true])} ||
     {missionNamespace getVariable ["TAE_joinWearableHandled",false]}) exitWith {};
 
-[_unit] spawn {
+private _apply = {
 	params ["_unit"];
 	private _label = format ["[TAE Wearables] %1 owner %2",name _unit,clientOwner];
 	private _slots = { [uniform _unit, vest _unit, headgear _unit] apply {toLower _x} };
@@ -33,15 +33,10 @@ if (!hasInterface || {isNull _unit} || {!(missionNamespace getVariable ["TAE_aut
 	waitUntil {
 		sleep 0.1;
 		if (call _editing) then {_manual = true};
-		isNull _unit || {diag_tickTime >= _deadline} ||
-		{missionNamespace getVariable ["TAE_joinWearableHandled",false]} ||
-		{_unit isEqualTo player && {local _unit} && {
-			call _confirmedFoundling || {(_unit getVariable ["TAE_joinWearablePreset",[]]) isEqualTypeParams ["","",""]}
-		}}
+		!(call _active) || {diag_tickTime >= _deadline} || {call _confirmedFoundling} ||
+		{(_unit getVariable ["TAE_joinWearablePreset",[]]) isEqualTypeParams ["","",""]}
 	};
-	if (isNull _unit || {_unit isNotEqualTo player} || {!local _unit} || {!alive _unit} ||
-		{!(missionNamespace getVariable ["TAE_autoJoinWearables",true])} ||
-		{missionNamespace getVariable ["TAE_joinWearableHandled", false]}) exitWith {};
+	if !(call _active) exitWith {};
 	private _preset = _unit getVariable ["TAE_joinWearablePreset", []];
 	private _foundling = call _confirmedFoundling;
 	private _report = {
@@ -136,3 +131,15 @@ if (!hasInterface || {isNull _unit} || {!(missionNamespace getVariable ["TAE_aut
 		systemChat "Automatic wearable skipped: could not verify the starting loadout.";
 	};
 };
+
+// Mission init and mod postInit can both request armor. Claim the local unit
+// without suspension; a completed script never blocks a later retry.
+private _worker = scriptNull;
+isNil {
+	_worker = _unit getVariable ["TAE_joinWearableWorker",scriptNull];
+	if (isNull _worker || {scriptDone _worker}) then {
+		_worker = [_unit] spawn _apply;
+		_unit setVariable ["TAE_joinWearableWorker",_worker];
+	};
+};
+_worker

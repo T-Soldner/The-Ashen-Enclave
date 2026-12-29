@@ -1,3 +1,4 @@
+#include "engineer_specs.hpp"
 params ["_unit"];
 if (!isServer || {isNull _unit} || {!isPlayer _unit} || {isNil "TAE_personnelDefaults"}) exitWith {};
 private _owner = owner _unit;
@@ -13,8 +14,19 @@ if (_status == "") then {
         if (_trained isEqualTo []) then {"No certifications assigned"} else {"Personnel record loaded"}
     };
 };
-if !((_unit getVariable ["TAE_assignedSpecializations", 0]) isEqualTo _keys) then {
+// The primary selection can change even if the rest of the personnel delivery is cached.
+private _previousKeys = _unit getVariable ["TAE_assignedSpecializations", 0];
+if (_previousKeys isNotEqualTo _keys) then {
     _unit setVariable ["TAE_assignedSpecializations",_keys,true];
+    // Do not strip mission gear on first delivery or run the Gonk's full loadout reset here.
+    if (_previousKeys isEqualType [] && {alive _unit}) then {
+        if ((TAE_ENGINEER_SPECS arrayIntersect _keys) isEqualTo [] && {handgunWeapon _unit == "3AS_FusionCutter_F"}) then {
+            _unit removeWeaponGlobal (handgunWeapon _unit);
+        };
+        if ("suas" in _previousKeys && {!("suas" in _keys)}) then {
+            ["TAE_removeDroidsmithTerminal", [_unit], _unit] call CBA_fnc_targetEvent;
+        };
+    };
 };
 private _access = TAE_personnelAccess getOrDefault [_uid,["fd",""]];
 private _delivery = [_owner,_uid,_trained,_preset,_status,_access];
