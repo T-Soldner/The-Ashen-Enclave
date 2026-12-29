@@ -27,9 +27,7 @@ def classify(role_names):
     return next(iter(specific or groups), "Needs clan assignment")
 
 
-def sync(db, google, members):
-    if not google.writable:
-        raise ValueError("Sheet writes disabled.")
+def read_groups(google):
     metadata = get_json(google.session, BASE+SPREADSHEET_ID,
                         {"fields":"sheets(properties(sheetId,title))"})
     tab = next((sheet["properties"] for sheet in metadata["sheets"]
@@ -40,6 +38,13 @@ def sync(db, google, members):
     current = get_json(google.session,url,{"valueRenderOption":"FORMULA"}).get("values",[])
     if not current or current[0] != HEADERS:
         raise ValueError("Clan helper headers changed; no grouping overwritten.")
+    return url, current
+
+
+def sync(db, google, members):
+    if not google.writable:
+        raise ValueError("Sheet writes disabled.")
+    url, current = read_groups(google)
     labels = db.execute("SELECT b.expected_name,m.discord_id FROM sheet_bindings b JOIN members m ON m.steam_id=b.steam_id WHERE m.active=1").fetchall()
     values = [HEADERS] + [[label,classify(members.get(str(did),[]))] for label,did in labels]
     if len(values) > 1000:

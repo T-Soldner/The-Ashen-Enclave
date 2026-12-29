@@ -5,7 +5,7 @@ are separate from attendance finalization and do not integrate with Arma.
 
 ## What Players Get
 
-- `/tae clan-apply`: choose Acklay, Rook or Shyyyo, then explain why they want to
+- `/tae clan-apply`: choose Acklay, Rook, Kell or Shyyyo, then explain why they want to
   join. The private selection screen and form warn that the entire destination
   clan can see the application and answer.
 - Applications appear with persistent Accept/Deny buttons in the configured
@@ -23,6 +23,7 @@ gain clan-acceptance powers from those roles alone.
 | --- | --- | --- |
 | Acklay | 8 | Acklay Barracks, 1549895011401728030 |
 | Rook | 8 | Rook Barracks, 1477486341469241555 |
+| Kell | 8 | Kell Barracks, 1561130670485409934 |
 | Shyyyo | 4 | flight-barracks, 1510405139746525184 |
 
 The destination role is added and verified before old clan/Freelancer roles are
@@ -174,7 +175,7 @@ The historical **Specializations** tab remains separate (ID 193478047), read-onl
 to the importer. A same-named tab with the wrong ID is never silently adopted.
 Earlier references below to Training Tracker mean this same renamed managed tab.
 
-- Existing Unit Roster: update only B12:B19 (Acklay), E12:E19 (Rook), B35 and
+- Existing Unit Roster: update only B12:B19 (Acklay), E12:E19 (Rook), H12:H19 (Kell), B35 and
   B38:B40 (Shyyyo lead/members), N4:N44 (Freelancers), G7/G9 (WC/RM).
 - The Shyyyo heading spans rows 36-37; B37 is not a member cell. The three member
   rows plus Flight Lead hold four people total. The Flight Lead cell requires the Shyyyo leader
@@ -217,26 +218,26 @@ More than 41 Freelancers needs an approved layout expansion. Register future
 clans in `clan_training.CLAN_CONFIG` as inactive first. Only active entries
 appear in `CLANS`. New ground clans need a roster column and display styling.
 
-### Clan Kell: staged, not recruiting
+### Clan Kell launch
 
-Kell is disabled. Neither the role nor six members activate it. The existing
-role replaces the former "Unnamed Clan" placeholder; do not add a second ID.
-While Kell is inactive, leave H10 as `Clan` and K41 empty. The bot does not
-manage these cells or the H12:H19 member slots.
-Operations Tracker has a future sort position after Rook, not a membership list.
+Kell uses the existing Discord role `1477486340080799944`. Unit Roster H10 is
+`Clan Kell`, K41 is `[370] Kell Net, Clan Kell`. The bot manages H12:H19,
+including both officers, but not H10 or K41. Both trackers sort Kell after Rook.
 
-After a sixth member is confirmed **and the unit owner explicitly approves launch**:
+The founding transfer is separate from enabling Kell. With the background tasks
+stopped and the updated service installed, run `python D:\TAEAttendance\service\launch_kell.py`
+as the setup account on the server. Check all six IDs and assignments before
+typing `ACTIVATE KELL` within five minutes. Enter cancels without changes.
+After a fresh check and verified SQLite backup, the command transfers Trimm,
+Samantha, Kai, John Burger, Dorus and Hawkwood from Freelancers. It verifies all
+six before granting Trimm Clan Leader and Samantha Second in Command, then
+updates Unit Roster, existing specialization records and the Operations Tracker
+grouping. It does not post messages, import roles or grant training.
 
-1. Recheck the barracks permissions, bot role hierarchy and current role holders.
-   Verify Unit Roster H12:H19 and K41 are empty. Change H10 from `Clan` to
-   `Clan Kell` and add `[370] Kell Net, Clan Kell` at K41.
-2. Enable the Kell entry, update the active-clan expectations in tests, test,
-   rebuild the service bundle and deploy. Review an administrator
-   `/tae-maintenance roster-sync` preview, including Discord role corrections,
-   before confirming the expanded roster. Stop on unexpected changes.
-3. Only transfer approved members. Assign Leader and Second **after** transfers,
-   which clear leadership roles. Verify the roster and both trackers. The eight
-   places include both officers.
+Discord changes are sequential. If interrupted, inspect the actual roles and
+transfer receipts before recovery; the SQLite backup cannot undo Discord changes.
+Do not repeat the founding command for routine transfers. Use `/tae-admin transfer`
+and preview `/tae-maintenance roster-sync` for later changes.
 
 ## Deployment Tomorrow
 
@@ -276,7 +277,7 @@ The new commands live under /tae with fresh runtime staff checks. Existing
 
 ## First Live Checks
 
-- Submit Acklay, Rook and Shyyyo applications; verify destination and visibility.
+- Submit Acklay, Rook, Kell and Shyyyo applications; verify destination and visibility.
 - Verify admins and own-clan leaders can decide, but other clan leaders cannot.
 - Verify full groups cannot accept; related leaders count toward capacity.
 - Verify clan roles replace old group/Freelancer roles, leaving rank unrelated.

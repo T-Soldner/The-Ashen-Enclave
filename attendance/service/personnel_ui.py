@@ -52,19 +52,8 @@ def check_error(stage,error):
     return f"Read-only check failed while {stage}.\n{detail[:600]}\nNo roles, applications, posts or Sheet cells changed."
 
 
-def configure(discord,app_commands,client,store,guild_id,public,sheet_action,enabled=False,refresh_clans=None,enable_reserve=False,protected=()):
-    async def db(callback):
-        return await asyncio.to_thread(store.run,callback)
-
-    def server():
-        guild = client.get_guild(guild_id)
-        if guild is None:
-            raise ValueError("Configured Discord server unavailable.")
-        return guild
-
-    def escape(value):
-        return discord.utils.escape_mentions(discord.utils.escape_markdown(str(value)))
-
+def discord_roles(discord,client,server):
+    """Use the same role checks for interactions and the server console."""
     class Roles:
         async def actor(self,identifier):
             member = await server().fetch_member(int(identifier))
@@ -117,7 +106,23 @@ def configure(discord,app_commands,client,store,guild_id,public,sheet_action,ena
                     raise ValueError("Destination role not verified; previous clan roles preserved.")
                 await remove()
 
-    roles = Roles()
+    return Roles()
+
+
+def configure(discord,app_commands,client,store,guild_id,public,sheet_action,enabled=False,refresh_clans=None,enable_reserve=False,protected=()):
+    async def db(callback):
+        return await asyncio.to_thread(store.run,callback)
+
+    def server():
+        guild = client.get_guild(guild_id)
+        if guild is None:
+            raise ValueError("Configured Discord server unavailable.")
+        return guild
+
+    def escape(value):
+        return discord.utils.escape_mentions(discord.utils.escape_markdown(str(value)))
+
+    roles = discord_roles(discord,client,server)
     workflow = Workflow(store,roles,guild_id,enabled)
 
     async def trainer(interaction):

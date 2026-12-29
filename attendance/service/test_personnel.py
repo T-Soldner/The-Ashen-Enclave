@@ -129,21 +129,21 @@ class PolicyTests(unittest.TestCase):
 
     def test_exact_roles_channels_and_caps(self):
         self.assertEqual([(x["role"],x["channel"],x["limit"]) for x in policy.CLANS.values()],
-            [(1477486340080799945,1549895011401728030,8),(1477486340080799943,1477486341469241555,8),(1510404359228362934,1510405139746525184,4)])
+            [(1477486340080799945,1549895011401728030,8),(1477486340080799943,1477486341469241555,8),
+             (1477486340080799944,1561130670485409934,8),(1510404359228362934,1510405139746525184,4)])
 
-    def test_staged_kell_is_not_an_active_group_or_gear_entitlement(self):
+    def test_kell_review_and_role_mappings(self):
         from clan_tracker import classify
         from export_specializations import gear_roles
 
-        kell = policy.CLAN_CONFIG["kell"]
-        self.assertEqual(kell, {"name":"Kell", "role":1477486340080799944,
-                               "channel":1561130670485409934, "limit":8, "active":False})
-        self.assertNotIn("kell", policy.CLANS)
-        self.assertNotIn(kell["role"], policy.CLAN_ROLES)
-        self.assertFalse(policy.clan_reviewer(True, {policy.LEADER, kell["role"]}, "kell"))
-        self.assertEqual(gear_roles({kell["role"]}), ("fd", ""))
-        self.assertEqual(classify([kell["role"], policy.FREELANCER]), "Freelancers")
-        self.assertEqual(classify(["Clan Kell", "Clan Rook"]), "Clan Rook")
+        role = policy.CLANS["kell"]["role"]
+        self.assertIn(role, policy.CLAN_ROLES)
+        self.assertTrue(policy.clan_reviewer(False, {policy.LEADER, role}, "kell"))
+        self.assertFalse(policy.clan_reviewer(False, {policy.SECOND, role}, "kell"))
+        self.assertEqual(gear_roles({role}), ("fd", "kell"))
+        self.assertEqual(gear_roles({role, policy.FREELANCER}), ("fd", ""))
+        self.assertEqual(classify([role, policy.FREELANCER]), "Clan Kell")
+        self.assertEqual(classify(["Clan Kell", "Clan Rook"]), "Needs clan assignment")
 
     def test_own_clan_leaders_only(self):
         for clan,config in policy.CLANS.items():
@@ -260,16 +260,14 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
     def state(self,identifier="app"):
         return self.store.run(lambda db: policy.clan_request(db,identifier,GUILD))["status"]
 
-    async def test_staged_kell_rejects_applications_and_admin_transfers(self):
-        before = set(self.roles.people["1"]["roles"])
-        with self.assertRaisesRegex(ValueError, "configured clan"):
-            self.request(clan="kell")
-        with self.assertRaisesRegex(ValueError, "valid destination"):
-            await self.workflow.transfer("admin", "1", "kell", "Transfer requested")
-        self.assertEqual(self.roles.people["1"]["roles"], before)
-        self.assertEqual(self.roles.calls, 0)
-        for table in ("clan_requests", "clan_transfers"):
-            self.assertEqual(self.store.run(lambda db: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]), 0)
+    async def test_kell_accepts_applications_and_admin_transfers(self):
+        self.request(clan="kell")
+        self.assertEqual(self.state(), "pending")
+        await self.workflow.transfer("admin", "1", "kell", "Founding roster")
+        self.assertEqual(self.roles.people["1"]["roles"], {policy.HOUSE, policy.CLANS["kell"]["role"], 999})
+        self.assertEqual(self.state(), "denied")  # Superseded by the transfer.
+        self.assertEqual(self.store.run(lambda db: db.execute(
+            "SELECT target,state FROM clan_transfers").fetchone()), ("kell", "complete"))
 
     async def test_admin_transfer_to_freelancers_clears_leadership_not_other_roles(self):
         self.roles.people["1"]["roles"].update({policy.CLANS["rook"]["role"],policy.LEADER,policy.SECOND,
@@ -533,29 +531,28 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
 
 def roster_values():
     rows = [[""]*17 for _ in range(47)]
-    for row,col,value in [(10,2,"Clan Acklay"),(10,5,"Clan Rook"),(10,8,"Clan"),(34,2,"Flight Lead"),(36,2,"Shyyyo Flight"),
+    for row,col,value in [(10,2,"Clan Acklay"),(10,5,"Clan Rook"),(10,8,"Clan Kell"),(34,2,"Flight Lead"),(36,2,"Shyyyo Flight"),
                           (2,14,"Freelancers"),(7,7,"[WC] Hondo"),(9,7,"[RM] Edonn"),(38,8,"RADIO DO NOT TOUCH")]:
         rows[row-1][col-1] = value
     return rows
 
 
 class SheetTests(unittest.TestCase):
-    def test_six_roles_do_not_activate_kell_or_change_managed_cells(self):
+    def test_six_kell_transfers_leave_two_slots_and_do_not_write_radio_net(self):
         values = roster_values()
         members = [dict(id=str(i), name=f"Member {i}", roles={policy.HOUSE, policy.FREELANCER}, bot=False)
                    for i in range(6)]
         with patch.object(sheets, "read", return_value=values):
-            before = sheets.roster_plan(None, members)
             for member in members:
-                member["roles"].add(policy.CLAN_CONFIG["kell"]["role"])
+                member["roles"].remove(policy.FREELANCER)
+                member["roles"].add(policy.CLANS["kell"]["role"])
             plan = sheets.roster_plan(None, members)
-        self.assertEqual(plan, before)
-        self.assertEqual([plan["after"][f"{r},14"] for r in range(4,10)], [m["name"] for m in members])
+        self.assertEqual([plan["after"][f"{r},8"] for r in range(12,20)], [m["name"] for m in members]+["",""])
+        self.assertFalse(any(plan["after"][f"{r},14"] for r in range(4,45)))
         self.assertNotIn("41,11", plan["after"])
-        self.assertFalse(any(key.endswith(",8") for key in plan["after"]))
 
-    def test_future_kell_requires_approved_header_and_has_eight_slots(self):
-        kell = dict(policy.CLAN_CONFIG["kell"], active=True)
+    def test_kell_requires_approved_header_and_has_eight_slots(self):
+        kell = policy.CLANS["kell"]
         members = [dict(id=str(i), name=f"Member {i}", roles={policy.HOUSE, kell["role"]}, bot=False)
                    for i in range(9)]
         members[5]["roles"].add(policy.LEADER)
@@ -563,8 +560,9 @@ class SheetTests(unittest.TestCase):
         values = roster_values()
         metadata = {"sheets":[{"properties":{"sheetId":sheets.ROSTER_ID,"title":"Unit Roster",
                                              "gridProperties":{"rowCount":47,"columnCount":17}}}]}
-        with patch.dict(policy.CLANS, kell=kell), patch.object(sheets, "read", return_value=values), \
+        with patch.object(sheets, "read", return_value=values), \
                 patch.object(sheets, "get_json", return_value=metadata), patch.object(sheets, "training_plan"):
+            values[9][7] = "Clan"
             with self.assertRaisesRegex(ValueError, "layout changed"):
                 sheets.roster_cells(members[:6], values)
             values[9][7] = "Clan Kell"
@@ -724,7 +722,7 @@ class SheetTests(unittest.TestCase):
         self.assertNotIn((36,2),desired)
 
     def test_clan_leader_then_second_then_alphabetical_members(self):
-        for clan, column in (("acklay", 2), ("rook", 5), ("shyyyo", 2)):
+        for clan, column in (("acklay", 2), ("rook", 5), ("kell", 8), ("shyyyo", 2)):
             with self.subTest(clan=clan):
                 members = [
                     dict(id=str(index), name=name,
@@ -846,7 +844,7 @@ class SheetTests(unittest.TestCase):
                 ("6","Rook Member","rook"), ("7","Acklay Member","acklay"),
                 ("8","[FD] Able","rook"), ("9","[MV] Zulu","rook"),
                 ("10","[RM] Rex","rook"), ("11","[FD] Aaron",None),
-                ("12","[MV] Baker","rook"), ("13","Pending Clan Member",None),
+                ("12","[MV] Baker","rook"), ("13","Kell Member","kell"),
                 ("14","[FD] Leader","rook"), ("15","[MR] Second","rook"),
             ]
             for uid,name,_ in rows:
@@ -857,7 +855,7 @@ class SheetTests(unittest.TestCase):
                        for uid,name,key in rows if uid != "3"]
             from reserve_preview import RESERVE_ROLE
             next(member for member in members if member["id"] == "1")["roles"].add(RESERVE_ROLE)
-            extra_roles = {"13": policy.CLAN_CONFIG["kell"]["role"], "14": policy.LEADER, "15": policy.SECOND}
+            extra_roles = {"14": policy.LEADER, "15": policy.SECOND}
             for member in members:
                 if member["id"] in extra_roles:
                     member["roles"].add(extra_roles[member["id"]])
@@ -867,8 +865,8 @@ class SheetTests(unittest.TestCase):
                                                sheets.TRAINING_ARCHIVE_TITLE,archived=True)
             self.assertEqual([row[0] for row in active["after"][1:]],
                              ["Acklay Member","[FD] Leader","[MR] Second","[RM] Rex","[MV] Baker","[MV] Zulu",
-                              "[FD] Able","Rook Member","New Clan Member",
-                              "Shyyyo Pilot","[MV] Alpha","[FD] Aaron","Pending Clan Member"])
+                              "[FD] Able","Rook Member","Kell Member","New Clan Member",
+                              "Shyyyo Pilot","[MV] Alpha","[FD] Aaron"])
             self.assertEqual(active["after"][-1][1], "Freelancers")
             self.assertEqual([row[:2] for row in archive["after"][1:]],
                              [["[MA] Gone","Not in Discord"], ["[MA] Zulu","Reserve"]])

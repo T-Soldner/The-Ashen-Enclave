@@ -23,6 +23,7 @@ Programs:
   collector.py         RPT watcher, database setup/status/backup and local reports
   discord_bot.py       Discord bot (live promotions/Sheet writes OFF by default)
   sheets_read_test.py  Read-only Google connection diagnostic; also a shared helper
+  launch_kell.py       One-time founding transfer, never runs on bot startup
 
 Other .py files are required runtime imports. Keep ALL of them, including
 sheets_read_test.py despite its diagnostic name. Do not remove requirements files.
@@ -40,6 +41,18 @@ Full setup instructions remain in the local attendance development folder:
   DISCORD_SETUP.md
   SHEETS_AND_APPLICATIONS.md
   CLANS_AND_TRAINING.md
+
+CLAN KELL - ONE-TIME LAUNCH ONLY
+Stop both background tasks before copying. After copying, while stopped, run
+as the Windows account that installed HV-0C, with existing live flags intact:
+  python D:\TAEAttendance\service\launch_kell.py
+Check all six linked Discord accounts: Trimm (Leader), Samantha (Second),
+Kai, John Burger, Dorus and Hawkwood. Enter cancels. ACTIVATE KELL within five
+minutes rechecks the preview, backs up SQLite, transfers the six Freelancers,
+assigns officers and updates the Unit Roster and both tracker groupings.
+After PASS, restart the background tasks using Manage-Background.ps1 -Action Start.
+If interrupted after confirmation, review Discord and Sheet receipts. Discord
+changes are not rolled back. Do not repeat the launch for routine deployments.
 
 PREPARED CLAN/TRAINING FEATURE (NOT ENABLED BY COPYING FILES)
 New commands: /tae clan-apply, clan-pending, clan-review, training edit/status,

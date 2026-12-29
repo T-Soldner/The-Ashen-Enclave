@@ -25,7 +25,7 @@ Assert-NoReparsePath $output
 $runtime = @(
     'absence.py', 'application_ui.py', 'application_roles.py', 'applications.py', 'attendance.py', 'ticket_ui.py', 'staff_dashboard.py',
     'clan_tracker.py', 'clan_training.py', 'personnel_workflow.py', 'personnel_sheets.py', 'personnel_ui.py',
-    'legacy_training.py', 'export_specializations.py',
+    'legacy_training.py', 'export_specializations.py', 'launch_kell.py',
     'link_queue.py', 'link_queue_ui.py', 'name_review.py', 'rank_review.py', 'sync_feedback.py',
     'collector.py', 'discord_bot.py', 'discord_store.py', 'discord_transport.py', 'workshop_news.py', 'server_status.py',
     'finalization.py', 'loa.py', 'membership.py', 'onboarding.py', 'promotions.py', 'reserve_preview.py', 'sheets_read_test.py', 'sheets_sync.py',

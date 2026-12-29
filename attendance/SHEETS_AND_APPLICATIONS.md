@@ -194,7 +194,7 @@ mapped active members. It also refreshes after successful auto-onboarding and
 future enabled operation exports. Membership changes appear on the next refresh,
 not immediately. No new startup flag or package is required for this view.
 
-Current recognized role names: Clan Acklay, Clan Rook, Shyyyo Flight, Freelance
+Current recognized role names: Clan Acklay, Clan Rook, Clan Kell, Shyyyo Flight, Freelance
 Mandalorians. A specific clan/flight takes precedence over the default Freelancer
 role. Conflicting specific groups, unknown roles, absent Discord members and
 unlinked tracker entries display `Needs clan assignment` rather than guessed

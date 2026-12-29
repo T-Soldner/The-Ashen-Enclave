@@ -10,7 +10,7 @@ unchanged. The old paths are not retained as duplicate aliases.
 - `/tae status`: attendance, account link, rank, primary points and other certifications.
 - `/tae reserve`: choose immediate entry or request staff approval to return as a Freelancer.
 - `/tae register`: fallback SteamID submission for staff approval.
-- `/tae clan-apply`: apply to Acklay, Rook or Shyyyo.
+- `/tae clan-apply`: apply to Acklay, Rook, Kell or Shyyyo.
 
 ## Everyday Staff Tools
 
@@ -19,7 +19,7 @@ unchanged. The old paths are not retained as duplicate aliases.
   - Operations: recap, credit settings, missed operations, absence posts and live finalization.
   - Leave of absence: list, refresh or decide LOAs. Filter the list by pending status, date and page.
   - Sync and review: roster and training, attendance, rank and name review, promotion previews and health.
-- `/tae-admin transfer`: manually move a House Karr member to Acklay, Rook,
+- `/tae-admin transfer`: manually move a House Karr member to Acklay, Rook, Kell,
   Shyyyo or Freelancers; Administrator and a reason are required.
 - `/tae-admin training edit`: edit qualifications and primary roles.
 

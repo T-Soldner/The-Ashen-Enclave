@@ -471,9 +471,7 @@ def equipment_column_removed(plan, previous):
     return plan["before"] == [row[:EQUIPMENT_INDEX] + row[EQUIPMENT_INDEX+1:] for row in old]
 
 
-def apply(db,google,plans,initialize=False,*,reconcile=None):
-    if not google.writable:
-        raise ValueError("Sheet writes disabled.")
+def validate_receipts(db,plans,initialize=False,*,reconcile=None):
     for plan in plans:
         old = db.execute("SELECT state,payload FROM personnel_sheet_state WHERE kind=?",(plan["kind"],)).fetchone()
         if not old and not initialize:
@@ -486,6 +484,11 @@ def apply(db,google,plans,initialize=False,*,reconcile=None):
                 shortened = [prior[0]] + [row[:-1] + [tracker_timestamp(row[-1])] for row in prior[1:]]
                 if plan["before"] == shortened:
                     previous["after"] = shortened
+            if plan["kind"] == "roster" and old[0] == "complete" and "kell" in policy.CLANS:
+                # A pre-Kell receipt omitted H12:H19. Only adopt the eight empty seats.
+                seats = {f"{row},{GROUND_COLUMNS['kell']}":"" for row in range(12,20)}
+                if not seats.keys() & previous["after"].keys() and plan["before"] == {**previous["after"], **seats}:
+                    previous["after"] = {**previous["after"], **seats}
             recovery = legacy_header_recovery(plan,previous)
             if recovery and not initialize:
                 raise ValueError("Shyyyo header correction requires a fresh roster-sync preview and explicit confirmation.")
@@ -495,6 +498,12 @@ def apply(db,google,plans,initialize=False,*,reconcile=None):
             if (old[0] == "complete" and plan["before"] != previous["after"] and not recovery
                     and not reviewed and not equipment_column_removed(plan,previous)):
                 raise ValueError("Managed Sheet cells were manually changed; reconcile before overwriting.")
+
+
+def apply(db,google,plans,initialize=False,*,reconcile=None):
+    if not google.writable:
+        raise ValueError("Sheet writes disabled.")
+    validate_receipts(db,plans,initialize,reconcile=reconcile)
     # Both plans are validated before either one is written.
     requests = [request for plan in plans for request in plan["requests"]]
     # Google rejects an empty batchUpdate; the freshly read cells already verify this no-op.

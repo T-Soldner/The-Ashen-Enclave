@@ -13,7 +13,7 @@ PLANNING_CHANNEL = 1477486341691408487
 CLAN_CONFIG = {
     "acklay": {"name":"Acklay", "role":1477486340080799945, "channel":1549895011401728030, "limit":8, "active":True},
     "rook": {"name":"Rook", "role":1477486340080799943, "channel":1477486341469241555, "limit":8, "active":True},
-    "kell": {"name":"Kell", "role":1477486340080799944, "channel":1561130670485409934, "limit":8, "active":False},
+    "kell": {"name":"Kell", "role":1477486340080799944, "channel":1561130670485409934, "limit":8, "active":True},
     "shyyyo": {"name":"Shyyyo", "role":1510404359228362934, "channel":1510405139746525184, "limit":4, "active":True},
 }
 # Only an approved deployment activates a clan, never a headcount or a Discord role.
