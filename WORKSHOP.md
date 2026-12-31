@@ -12,7 +12,10 @@ Workshop item 3690951630. The default action only previews.
    Choose Major, Feature, Content or Revision per AGENTS.md. Only use player-facing bullets.
 3. Run `.\Workshop-Release.ps1 -Action Prepare` with the same notes for a
    new version, or without notes for a pending version. To revise pending
-   notes edit and stage CHANGELOG.md, then prepare again. Preparation installs
+   notes edit and stage CHANGELOG.md, then prepare again. If the pending version
+   is already on main, this requires the matching local preparation receipt
+   and no Workshop upload attempt. Run Release again after reviewing the changes
+   and obtain fresh approval for the updated package. Preparation installs
    rebuilt PBOs and signatures locally and snapshots public files under
    `.codex_tmp\workshop`. Check the package and test in game.
 4. When authorized to release to Git, run `.\Workshop-Release.ps1 -Action Release`.

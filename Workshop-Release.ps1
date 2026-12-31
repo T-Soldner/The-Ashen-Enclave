@@ -160,8 +160,21 @@ if ($Action -in 'Preview','Prepare') {
     Write-Host "Rebuild list: $($stale -join ', ')"
     if ($Action -eq 'Preview') { return }
     if ($branch -ne 'dev') { throw 'Prepare on dev.' }
-    if ($version -le (CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl))) {
-        throw 'No newer version. Supply -Notes and -Bump to start the next release.'
+    $mainVersion = CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl)
+    if ($version -lt $mainVersion) { throw 'Cannot prepare a version older than origin/main.' }
+    if ($version -eq $mainVersion) {
+        # A Git release can still be pending Workshop review. Only amend the
+        # exact prepared tree on main, and never after an upload attempt.
+        if ($Notes -or !(Test-Path -LiteralPath $receipt -PathType Leaf) -or
+            (Test-Path -LiteralPath (Join-Path $work "attempt-$version.txt"))) {
+            throw 'No unsubmitted release. Supply -Notes and -Bump to start the next release.'
+        }
+        $previous = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
+        # Render tree entries in the same stage-zero format as SourceId.
+        $mainSource = HashText ((GitRun ls-tree -r '--format=%(objectmode) %(objectname) 0%x09%(path)' origin/main -- $paths) -join '|')
+        if ($previous.version -ne "$version" -or $previous.source -ne $mainSource) {
+            throw 'The local preparation receipt does not match the Git release on origin/main.'
+        }
     }
     if ($stale) { GameClosed }
     if ($syncHeader) {
