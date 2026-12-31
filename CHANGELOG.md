@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6.18 - December 31, 2026
+
+- Added Clan Kell's Traditional armor and helmet to the specialization Gonk for eligible Kell members.
+- Added a Clan Kell helmet under Wearable Items in Eden and Zeus. Use it to equip the standard Kell set.
+- Moved Trimm's and Samantha's personal armor options from the Freelancer helmet to the Clan Kell helmet. Both sets remain owner-only.
+- Grouped Kell armor and helmets together in the arsenal and updated Samantha's shoulder emblem to match Trimm's.
+
 ## 1.3.6.17 - December 28, 2026
 
 - Fixed the Mining Guild LA-S (Z-6) so it uses the correct armed aircraft in Eden and Zeus.
