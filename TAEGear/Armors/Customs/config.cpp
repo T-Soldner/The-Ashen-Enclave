@@ -44,6 +44,7 @@ class CfgPatches {
 			"tae_goostivool_armor",
 			"tae_shen_armor",
 			"tae_keira_armor",
+			"tae_kell_armor",
 			"tae_trimm_armor",
 			"tae_fade_armor"
 		};
@@ -96,8 +97,7 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Trimm", "Fade", "Samantha" };
-				class Samantha { label = "Samantha"; };
+				values[] = { "Hondo", "Edonn", "Nox", "Juno", "Galaxy", "Fade" };
 				class Juno { label = "Juno"; };
 				class Galaxy { label = "Galaxy"; };
 				class Hondo {
@@ -109,12 +109,22 @@ class XtdGearModels {
 				class Nox {
 					label = "Nox";
 				};
-				class Trimm {
-					label = "Trimm";
-				};
 				class Fade {
 					label = "Fade";
 				};
+			};
+		};
+		class TAE_kell_vests {
+			label = "Clan Kell Vests";
+			author = "TAE Aux Mod Team";
+			options[] = { "owner" };
+			class owner {
+				alwaysSelectable = 1;
+				label = "Owner";
+				values[] = { "Kell", "Trimm", "Samantha" };
+				class Kell { label = "Standard"; };
+				class Trimm { label = "Trimm"; };
+				class Samantha { label = "Samantha"; };
 			};
 		};
 		class TAE_pilot_vests {
@@ -290,10 +300,6 @@ class XtdGearInfos {
 			model	= "TAE_freelancer_vests";
 			owner	= "Nox";
 		};
-		class tae_samantha_armor {
-			model = "TAE_freelancer_vests";
-			owner = "Samantha";
-		};
 		class tae_edonn_armor {
 			model	= "TAE_freelancer_vests";
 			owner	= "Edonn";
@@ -306,14 +312,25 @@ class XtdGearInfos {
 			model	= "TAE_pilot_vests";
 			owner	= "Shyyyo";
 		};
-		class tae_trimm_armor {
-			model	= "TAE_freelancer_vests";
-			owner	= "Trimm";
-		};
 		class tae_fade_armor {
 			model	= "TAE_freelancer_vests";
 			owner	= "Fade";
 		};
+
+		// Clan Kell
+		class tae_kell_armor {
+			model = "TAE_kell_vests";
+			owner = "Kell";
+		};
+		class tae_trimm_armor {
+			model = "TAE_kell_vests";
+			owner = "Trimm";
+		};
+		class tae_samantha_armor {
+			model = "TAE_kell_vests";
+			owner = "Samantha";
+		};
+
 		//Acklay
 		class tae_towi_armor { model = "TAE_acklay_vests"; owner = "Towi"; };
 		class tae_bingo_armor { model = "TAE_acklay_vests"; owner = "Bingo"; };
@@ -657,6 +674,27 @@ class CfgWeapons {
 		};
 	};
 	
+	// Clan Kell
+	class tae_kell_armor : tae_armor_traditional {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Jimbo and Edonn";
+		displayName = "Clan Kell Traditional Armor";
+		hiddenSelections[] = {"camo1","camo2"};
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Kell\TRAD_Armor_Kell_co.paa",
+			"TAEGear\data\Trimm\TRAD_Brace_Trimm_co.paa"
+		};
+		class ItemInfo : ItemInfo {
+			hiddenSelections[] = {"camo1","camo2"};
+			hiddenSelectionsTextures[] = {
+				"TAEGear\data\Kell\TRAD_Armor_Kell_co.paa",
+				"TAEGear\data\Trimm\TRAD_Brace_Trimm_co.paa"
+			};
+		};
+	};
+
 	//Trimm
 	class tae_trimm_armor : tae_armor_traditional {
 		scope = 2;

@@ -85,6 +85,7 @@ class CfgPatches {
 			"TAE_MokTech_Locker",
 			"TAE_Wearable_Acklay_Helmet",
 			"TAE_Wearable_Rook_Helmet",
+			"TAE_Wearable_Kell_Helmet",
 			"TAE_Wearable_Freelancer_Helmet",
 			"TAE_Wearable_Hondo_Helmet",
 			"TAE_Wearable_Edonn_Helmet",
@@ -773,6 +774,43 @@ class CfgVehicles {
 		};
 	};
 
+	class TAE_Wearable_Kell_Helmet: TAE_Wearable_Helmet_Base {
+		scope = 2;
+		scopeCurator = 2;
+		displayName = "Clan Kell Helmet";
+		model = "\z\tgf\addons\helmets\traditional\traditional_helmet.p3d";
+		hiddenSelections[] = {"camo1","camo2"};
+		hiddenSelectionsTextures[] = {
+			"\TAEGear\data\Kell\TRAD_Helmet_Kell_co.paa",
+			"\z\tgf\addons\helmets\traditional\data\camo2_co.paa"
+		};
+
+		class ACE_Actions {
+			class ACE_MainActions {
+				distance = 100;
+				position = "[0,-0.3,0.8]";
+				selection = "";
+				displayName = "Helmet";
+				condition = "true";
+
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnKellArmor, "Put On Clan Kell Armor")
+					condition = "[_player,'tae_kell_armor'] call TAE_fnc_canUseGear && {[_player,'tae_kell_helmet'] call TAE_fnc_canUseGear}";
+					statement = "[_player,'tae_kell_armor','tae_kell_helmet','tgf_nvg_rangefinder_r','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
+				};
+
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTrimmArmor, "Put On Trimm Kell's Armor")
+					condition = "[_player,'tae_trimm_armor'] call TAE_fnc_canUseGear";
+					statement = "[_player,'tae_trimm_armor','tae_trimm_helmet','tgf_nvg_boba','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
+				};
+
+				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnSamanthaArmor, "Put On Samantha Kell's Armor")
+					condition = "[_player,'tae_samantha_armor'] call TAE_fnc_canUseGear && {[_player,'tae_samantha_helmet'] call TAE_fnc_canUseGear}";
+					statement = "[_player,'tae_samantha_armor','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
+				};
+			};
+		};
+	};
+
 	class TAE_Wearable_Freelancer_Helmet: TAE_Wearable_Helmet_Base {
 		scope = 2;
 		scopeCurator = 2;
@@ -861,10 +899,6 @@ class CfgVehicles {
                     statement = "[_player,'tae_nox_armor','tae_nox_helmet','','','tae_uniform_grey_seal'] call TAE_fnc_applyWearableLoadout";
                 };
 
-				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnTrimmArmor, "Put On Trimm Kell's Armor")
-					condition = "[_player,'tae_trimm_armor'] call TAE_fnc_canUseGear";
-                    statement = "[_player,'tae_trimm_armor','tae_trimm_helmet','tgf_nvg_boba','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
-                };
 				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnShogunHelmet, "Put On Shogun's Gunslinger Veteran Helmet")
 					condition = "[_player,'tae_shogun_helmet'] call TAE_fnc_canUseGear";
 					statement = "if (local _player && {[_player,'tae_shogun_helmet'] call TAE_fnc_canUseGear}) then {removeHeadgear _player; _player addHeadgear 'tae_shogun_helmet'};";
@@ -873,10 +907,6 @@ class CfgVehicles {
 					condition = "[_player,'tae_fade_armor'] call TAE_fnc_canUseGear";
 					statement = "[_player,'tae_fade_armor','tae_fade_helmet','','','tae_uniform_black_seal'] call TAE_fnc_applyWearableLoadout";
 				};
-				TAE_WEARABLE_ACTION_BEGIN(TAE_PutOnSamanthaArmor, "Put On Samantha Kell's Armor")
-					condition = "[_player,'tae_samantha_armor'] call TAE_fnc_canUseGear && {[_player,'tae_samantha_helmet'] call TAE_fnc_canUseGear}";
-                    statement = "[_player,'tae_samantha_armor','tae_samantha_helmet','tgf_nvg_nite_owl_rangefinder','','tae_uniform_black_female'] call TAE_fnc_applyWearableLoadout";
-                };
 			};
 		};
 	};

@@ -25,6 +25,7 @@ class CfgPatches {
 			"tae_edonn_helmet",
 			"tae_dark_grey_rangefinder",
 			"tae_nox_helmet",
+			"tae_kell_helmet",
 			"tae_trimm_helmet",
 			"tae_samantha_helmet",
 			"tae_jimothy_helmet",
@@ -107,10 +108,8 @@ class XtdGearModels {
 			class owner {
 				alwaysSelectable = 1;
 				label = "Owner";
-				values[] = { "Hondo","Edonn","Nox","Juno","Galaxy","Nova","Trimm","Samantha","Fade" };
+				values[] = { "Hondo","Edonn","Nox","Juno","Galaxy","Nova","Fade" };
 				class Fade { label = "Fade"; };
-				class Samantha { label = "Samantha"; };
-				class Trimm { label = "Trimm"; };
 				class Juno { label = "Juno"; };
 				class Galaxy { label = "Galaxy"; };
 				class Nova { label = "Nova"; };
@@ -124,6 +123,21 @@ class XtdGearModels {
 				class Nox {
 					label = "Nox";
 				};
+			};
+		};
+
+		class TAE_kell_helmets {
+			label = "Clan Kell Helmets";
+			author = "TAE Aux Mod Team";
+			options[] = { "owner" };
+
+			class owner {
+				alwaysSelectable = 1;
+				label = "Owner";
+				values[] = { "Kell", "Trimm", "Samantha" };
+				class Kell { label = "Standard"; };
+				class Trimm { label = "Trimm"; };
+				class Samantha { label = "Samantha"; };
 			};
 		};
 
@@ -352,12 +366,18 @@ class XtdGearInfos {
 			model = "TAE_freelancer_helmets";
 			owner = "Nox";
 		};
+
+		// Clan Kell
+		class tae_kell_helmet {
+			model = "TAE_kell_helmets";
+			owner = "Kell";
+		};
 		class tae_trimm_helmet {
-			model = "TAE_freelancer_helmets";
+			model = "TAE_kell_helmets";
 			owner = "Trimm";
 		};
 		class tae_samantha_helmet {
-			model = "TAE_freelancer_helmets";
+			model = "TAE_kell_helmets";
 			owner = "Samantha";
 		};
 
@@ -931,6 +951,26 @@ class CfgWeapons {
 		};
 	};
 	
+	// Clan Kell
+	class tae_kell_helmet : tae_helmet_traditional {
+		scope = 2;
+		scopeArsenal = 2;
+		scopeCurator = 2;
+		author = "Edonn";
+		displayName = "Clan Kell Traditional Helmet";
+		hiddenSelections[] = {"camo1","camo2"};
+		hiddenSelectionsTextures[] = {
+			"TAEGear\data\Kell\TRAD_Helmet_Kell_co.paa",
+			"\z\tgf\addons\helmets\traditional\data\camo2_co.paa"
+		};
+		class ItemInfo : ItemInfo {
+			hiddenSelections[] = {"camo1","camo2"};
+			hiddenSelectionsTextures[] = {
+				"TAEGear\data\Kell\TRAD_Helmet_Kell_co.paa",
+				"\z\tgf\addons\helmets\traditional\data\camo2_co.paa"
+			};
+		};
+	};
 	class tae_trimm_helmet: tae_helmet_warlord {
 		scope = 2;
 		scopeArsenal = 2;

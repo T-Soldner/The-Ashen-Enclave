@@ -17,7 +17,7 @@ if (_family == "karr") exitWith {
     _required >= 0 && {_required <= (_ranks find _rank)}
 };
 if (_rank == "fd") exitWith {false};
-if (_family in ["acklay","rook","shyyyo"]) exitWith {_family == _clan};
+if (_family in ["acklay","rook","kell","shyyyo"]) exitWith {_family == _clan};
 
 // Personal variants share the owner tag of a private vest or helmet assignment.
 private _preset = _unit getVariable ["TAE_joinWearablePreset",[]];
