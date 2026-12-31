@@ -43,17 +43,28 @@
 
 # Patch and Release Notes
 
-- Use Major.Feature.Content.Revision for Workshop versions. Choose the highest
-  applicable level across all player-facing changes since the last release.
-  Pass that level as -Bump with new -Notes in Workshop-Release.ps1. Reset all
-  lower fields to zero; never renumber published releases.
-  - Major: fundamental mod overhaul or complete restructuring.
-  - Feature: major new gameplay system or framework.
-  - Content: new factions, substantial content additions, framework migrations
-    or specialization reworks. From 1.3.6.14 this yields 1.3.7.0.
-  - Revision: fixes, balance tweaks or individual custom gear updates.
-  Bot-only changes do not advance the mod version. Reuse the selected version
-  when re-preparing an existing entry; omit both -Notes and -Bump.
+- Use Major.Feature.Content.Revision. Review every player-facing change since
+  the last **published** Workshop version. The highest level wins; reset lower
+  fields to zero. Never renumber published releases. Bot-only changes do not count.
+  - Major: fundamental overhaul or complete restructuring.
+  - Feature: an entirely new gameplay system or framework.
+  - Content: a clan equipment set, new faction, vehicle, weapon, specialization,
+    specialization rework, framework migration, substantial content pack or new
+    capability within an existing system (e.g. launching a jetpack from water).
+  - Revision: fixes, balance tweaks or individual members' custom gear.
+    Restoring broken vehicle countermeasures is a fix, not a new vehicle.
+
+- Mandatory classification review before preparing or committing a Workshop
+  release: follow WORKSHOP.md. Run Preview with one category per bullet. Show
+  the user the published version, recommended level, proposed number and which
+  changes justify it. Wait for explicit confirmation before using the review
+  code with Prepare. Pass the reviewed -Bump with new -Notes. Do not treat the
+  code itself as user consent.
+- Reassess the complete pending entry whenever scope changes, even after a Git
+  merge. Edit and stage that entry; omit -Notes and -Bump and review all bullets
+  again. Promote the unpublished heading if required rather than stacking bumps.
+  Keep review details out of the serialized patch notes. Classification approval
+  does not authorize Git pushes or Workshop uploads.
 
 - Use Workshop-Release.ps1 for TAE Workshop releases. Prepare locally first.
   Only run Release when the user requests a Git release to dev and main.

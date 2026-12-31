@@ -5,6 +5,8 @@ param(
     [string[]]$Notes,
     [ValidateSet('Major','Feature','Content','Revision')]
     [string]$Bump,
+    [string[]]$Categories,
+    [string]$ReviewCode,
     [string]$Approval,
     [string]$ArmaRoot = 'C:\Program Files (x86)\Steam\steamapps\common\Arma 3',
     [string]$Tools = 'D:\SteamLibrary\steamapps\common\Arma 3 Tools',
@@ -36,11 +38,14 @@ function HashText([string]$text) {
     try { [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($text))).Replace('-','') }
     finally { $sha.Dispose() }
 }
-function SourceId {
+function SourceId([switch]$ContentOnly) {
     if (GitRun status --porcelain --untracked-files=all -- $paths | Where-Object { $_ -notmatch '^[AMD] ' }) {
         throw 'Stage the intended mod changes first. Unstaged or untracked release files found.'
     }
-    HashText ((GitRun ls-files -s -- $paths) -join "|")
+    # The review covers the notes separately and must survive generating the header.
+    $scope = $paths
+    if ($ContentOnly) { $scope += @(':(exclude)CHANGELOG.md', ':(exclude)TAECore/version.hpp') }
+    HashText ((GitRun ls-files -s -- $scope) -join "|")
 }
 function PackageId([string]$folder) {
     $lines = foreach ($file in Get-ChildItem -LiteralPath $folder -Recurse -Force | Sort-Object FullName) {
@@ -103,12 +108,58 @@ function CurrentVersion($text) {
     if ($text -notmatch '(?m)^## (\d+\.\d+\.\d+\.\d+) - ') { throw 'Missing serialized changelog heading.' }
     [version]$Matches[1]
 }
+function PreviousLog([string]$text) {
+    ([regex]'(?ms)^## .*?(?=^## |\z)').Replace($text, '', 1).TrimEnd()
+}
+function VersionHeader([version]$number) {
+    @(
+        '// Major.Feature.Content.Revision. Generated from CHANGELOG.md by Workshop-Release.ps1.'
+        "#define TAE_VERSION $($number.Major).$($number.Minor)"
+        ('#define TAE_VERSION_STR "' + $number + '"')
+        ('#define TAE_VERSION_AR ' + ("$number" -replace '\.',','))
+        ''
+    ) -join $nl
+}
+function ReviewVersion([version]$base, [string[]]$changes, [string[]]$kinds) {
+    # Classify the effect of each change, not words like "added" in the notes.
+    $levels = [ordered]@{
+        Major    = @('Overhaul')
+        Feature  = @('NewSystem','NewFramework')
+        Content  = @('ClanSet','Faction','Vehicle','Weapon','Specialization','Capability','Migration','ContentPack')
+        Revision = @('Fix','Balance','IndividualGear')
+    }
+    if (!$kinds -or $kinds.Count -ne $changes.Count) {
+        throw "Supply one -Categories value per bullet ($($changes.Count) required). See WORKSHOP.md."
+    }
+    $impact = for ($i = 0; $i -lt $changes.Count; $i++) {
+        $kind = $kinds[$i]
+        $level = $levels.Keys | Where-Object { $kind -in $levels[$_] } | Select-Object -First 1
+        if (!$level) {
+            $allowed = foreach ($group in $levels.Values) { $group }
+            throw "Unknown category '$kind'. Choose from: $($allowed -join ', ')."
+        }
+        Write-Host "  [$level / $kind] $($changes[$i])"
+        $level
+    }
+    $deciding = $levels.Keys | Where-Object { $_ -in $impact } | Select-Object -First 1
+    $reason = ($kinds | Where-Object { $_ -in $levels[$deciding] } | Select-Object -Unique) -join ', '
+    $number = switch ($deciding) {
+        'Major'    { [version]::new(($base.Major+1),0,0,0) }
+        'Feature'  { [version]::new($base.Major,($base.Minor+1),0,0) }
+        'Content'  { [version]::new($base.Major,$base.Minor,($base.Build+1),0) }
+        'Revision' { [version]::new($base.Major,$base.Minor,$base.Build,($base.Revision+1)) }
+    }
+    Write-Host "Version review: $base -> $number ($deciding). Highest impact: $reason."
+    $content = SourceId -ContentOnly
+    $id = HashText ("$item|$base|$number|$deciding|$content|$($kinds -join ',')|$($changes -join $nl)")
+    @{level=$deciding; version=$number; code="REVIEW-$number-$($id.Substring(0,16))"; categories=$kinds; content=$content}
+}
 
 $logPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
 $log = [IO.File]::ReadAllText($logPath)
 $version = CurrentVersion $log
 if ($Action -eq 'BuildLocal') {
-    if (!$LocalAddons -or $Notes -or $Bump -or $Approval -or @($LocalAddons | Where-Object { $_ -cnotin $addons }).Count) {
+    if (!$LocalAddons -or $Notes -or $Bump -or $Categories -or $ReviewCode -or $Approval -or @($LocalAddons | Where-Object { $_ -cnotin $addons }).Count) {
         throw 'BuildLocal requires only -LocalAddons with exact public addon names.'
     }
     GameClosed
@@ -118,37 +169,89 @@ if ($Action -eq 'BuildLocal') {
     return
 }
 if ($LocalAddons) { throw '-LocalAddons is only for BuildLocal.' }
-$branch = GitRun branch --show-current
+if ($ReviewCode -and $Action -ne 'Prepare') { throw 'Use -ReviewCode only with Prepare.' }
+if ($Approval -and $Action -ne 'Publish') { throw 'Use -Approval only with Publish.' }
 if ($Bump -and !$Notes) { throw 'Use -Bump only with new -Notes.' }
-if ($Notes) {
-    if (!$Bump) { throw 'Choose -Bump Major, Feature, Content or Revision for new notes. See AGENTS.md.' }
-    if ($Action -notin 'Preview','Prepare' -or $branch -ne 'dev') { throw 'New notes require Preview or Prepare on dev.' }
-    if ($version -ne (CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl))) {
-        throw 'A release is already pending. Edit the current changelog entry instead.'
-    }
-    $version = switch ($Bump) {
-        'Major'    { [version]::new(($version.Major+1),0,0,0) }
-        'Feature'  { [version]::new($version.Major,($version.Minor+1),0,0) }
-        'Content'  { [version]::new($version.Major,$version.Minor,($version.Build+1),0) }
-        'Revision' { [version]::new($version.Major,$version.Minor,$version.Build,($version.Revision+1)) }
-    }
-    $date = (Get-Date).ToString('MMMM d, yyyy',[Globalization.CultureInfo]::InvariantCulture)
-    $bullets = foreach ($note in $Notes) {
-        if (!$note.Trim() -or $note -match '[\r\n]') { throw 'Provide one non-empty line per change.' }
-        '- ' + $note.Trim()
-    }
-    $log = $log.Insert($log.IndexOf('## '),"## $version - $date$nl$nl" + ($bullets -join $nl) + "$nl$nl")
+if (($Notes -or $Categories) -and $Action -notin 'Preview','Prepare') {
+    throw 'Review changes with Preview and Prepare, not Release or Publish.'
 }
-$header = @(
-    '// Major.Feature.Content.Revision. Generated from CHANGELOG.md by Workshop-Release.ps1.'
-    "#define TAE_VERSION $($version.Major).$($version.Minor)"
-    ('#define TAE_VERSION_STR "' + $version + '"')
-    ('#define TAE_VERSION_AR ' + ("$version" -replace '\.',','))
-    ''
-) -join $nl
-$syncHeader = ([IO.File]::ReadAllText($versionHeader).Replace("`r`n",$nl) -cne $header)
-$body = (($log -split '(?m)^## ')[1] -split '\r?\n',2)[1].Trim() -replace '\r?\n +',' '
-if (!$body.StartsWith('- ')) { throw 'Provide player-facing bullets in CHANGELOG.md.' }
+$branch = GitRun branch --show-current
+$reviewing = $Action -eq 'Prepare' -or $Notes -or $Categories
+$originalVersion = $version
+$pendingMain = ''
+if ($reviewing) {
+    if ($branch -ne 'dev') { throw 'Review and prepare on dev.' }
+    $mainLog = ((GitRun show origin/main:CHANGELOG.md) -join $nl).TrimEnd()
+    $mainVersion = CurrentVersion $mainLog
+    $published = $mainLog
+    # A Git release can still be pending Workshop review. Only amend the exact
+    # prepared tree, including repeat preparations before the next Git push.
+    if (!(Test-Path -LiteralPath (Join-Path $work "attempt-$mainVersion.txt")) -and
+        (Test-Path -LiteralPath $receipt -PathType Leaf)) {
+        $previous = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
+        $mainSource = HashText ((GitRun ls-tree -r '--format=%(objectmode) %(objectname) 0%x09%(path)' origin/main -- $paths) -join '|')
+        if (($previous.version -eq "$mainVersion" -and $previous.source -eq $mainSource) -or
+            ($previous.PSObject.Properties['pendingMain'] -and $previous.pendingMain -eq $mainSource)) {
+            $pendingMain = $mainSource
+            $published = PreviousLog $mainLog
+        } elseif ($previous.version -eq "$mainVersion") {
+            throw 'The local preparation receipt does not match the Git release on origin/main.'
+        }
+    }
+    $normalized = $log.Replace("`r`n", $nl).TrimEnd()
+    if ($Notes) {
+        if ($pendingMain -or $normalized -cne $published) {
+            throw 'Edit and stage the pending entry instead of starting another release. Do not change published history.'
+        }
+        $changes = @(foreach ($note in $Notes) {
+            if (!$note.Trim() -or $note -match '[\r\n]') { throw 'Provide one non-empty line per change.' }
+            $note.Trim()
+        })
+    } else {
+        if ((PreviousLog $normalized) -cne $published -or $version -le (CurrentVersion $published)) {
+            throw 'No single unsubmitted entry above published history. Use -Notes to start a new release.'
+        }
+        if (Test-Path -LiteralPath (Join-Path $work "attempt-$version.txt")) {
+            throw 'Cannot amend a version after a Workshop upload attempt.'
+        }
+    }
+    if (!$pendingMain -and !(GitRun diff --cached --name-only origin/main '--' $paths ':(exclude)CHANGELOG.md' ':(exclude)TAECore/version.hpp')) {
+        throw 'No staged or committed public mod changes since origin/main. Bot-only changes do not advance the version.'
+    }
+}
+if (!$Notes) {
+    $body = (($log -split '(?m)^## ')[1] -split '\r?\n',2)[1].Trim() -replace '\r?\n +',' '
+    $changes = @($body -split '\r?\n' | ForEach-Object {
+        if ($_ -notmatch '^- \S') { throw 'Provide one player-facing bullet per change in CHANGELOG.md.' }
+        $_.Substring(2)
+    })
+}
+if ($reviewing) {
+    $review = ReviewVersion (CurrentVersion $published) $changes $Categories
+    $version = $review.version
+    if ($Bump -and $Bump -ne $review.level) { throw "Classification requires -Bump $($review.level), not $Bump." }
+    if ($version -lt $mainVersion) { throw 'Cannot downgrade the pending Git release.' }
+    if (Test-Path -LiteralPath (Join-Path $work "attempt-$version.txt")) {
+        throw 'The proposed version already has a Workshop upload attempt.'
+    }
+    if ($Action -eq 'Preview') {
+        Write-Host "After classification approval, use -ReviewCode '$($review.code)' with Prepare."
+    } elseif ($ReviewCode -cne $review.code) {
+        throw 'Missing or stale version review. Run Preview and have the user confirm the proposed version before Prepare.'
+    } elseif ($Notes -and !$Bump) {
+        throw "Confirm the reviewed level with -Bump $($review.level) for new notes."
+    }
+    if ($Notes) {
+        $date = (Get-Date).ToString('MMMM d, yyyy',[Globalization.CultureInfo]::InvariantCulture)
+        $body = '- ' + ($changes -join "$nl- ")
+        $log = $log.Insert($log.IndexOf('## '),"## $version - $date$nl$nl$body$nl$nl")
+    } elseif ($version -ne $originalVersion) {
+        $log = ([regex]'(?m)^## [\d.]+ - ').Replace($log, "## $version - ", 1)
+    }
+}
+$header = VersionHeader $version
+$currentHeader = [IO.File]::ReadAllText($versionHeader).Replace("`r`n",$nl)
+$syncHeader = $currentHeader -cne $header
 $text = "The Ashen Enclave AUX | v$version$nl$nl$body"
 Write-Host $text
 Write-Host "Workshop item: $item"
@@ -159,30 +262,16 @@ if ($Action -in 'Preview','Prepare') {
     }
     Write-Host "Rebuild list: $($stale -join ', ')"
     if ($Action -eq 'Preview') { return }
-    if ($branch -ne 'dev') { throw 'Prepare on dev.' }
-    $mainVersion = CurrentVersion ((GitRun show origin/main:CHANGELOG.md) -join $nl)
-    if ($version -lt $mainVersion) { throw 'Cannot prepare a version older than origin/main.' }
-    if ($version -eq $mainVersion) {
-        # A Git release can still be pending Workshop review. Only amend the
-        # exact prepared tree on main, and never after an upload attempt.
-        if ($Notes -or !(Test-Path -LiteralPath $receipt -PathType Leaf) -or
-            (Test-Path -LiteralPath (Join-Path $work "attempt-$version.txt"))) {
-            throw 'No unsubmitted release. Supply -Notes and -Bump to start the next release.'
-        }
-        $previous = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
-        # Render tree entries in the same stage-zero format as SourceId.
-        $mainSource = HashText ((GitRun ls-tree -r '--format=%(objectmode) %(objectname) 0%x09%(path)' origin/main -- $paths) -join '|')
-        if ($previous.version -ne "$version" -or $previous.source -ne $mainSource) {
-            throw 'The local preparation receipt does not match the Git release on origin/main.'
-        }
-    }
     if ($stale) { GameClosed }
+    if ((SourceId -ContentOnly) -ne $review.content) { throw 'Mod changes since review. Preview again.' }
     if ($syncHeader) {
-        if (GitRun status --porcelain -- TAECore/version.hpp) { throw 'Review local version.hpp changes first.' }
+        if ((GitRun status --porcelain -- TAECore/version.hpp) -and $currentHeader -cne (VersionHeader $originalVersion)) {
+            throw 'Review local version.hpp changes first.'
+        }
         [IO.File]::WriteAllText($versionHeader,$header,$utf8)
         GitRun add -- TAECore/version.hpp
     }
-    if ($Notes) {
+    if ($Notes -or $version -ne $originalVersion) {
         [IO.File]::WriteAllText($logPath,$log,$utf8)
         GitRun add -- CHANGELOG.md
     }
@@ -213,7 +302,8 @@ if ($Action -in 'Preview','Prepare') {
     }
     if ((SourceId) -ne $sourceId) { throw 'Source changed during build.' }
     [IO.File]::WriteAllText("$dir\notes.txt",$text,$utf8)
-    $state = @{dir=$dir; source=$sourceId; package=(PackageId $package); notes=(HashText $text); version="$version"}
+    $state = @{dir=$dir; source=$sourceId; package=(PackageId $package); notes=(HashText $text); version="$version"
+               pendingMain=$pendingMain; categories=$review.categories; reviewCode=$review.code}
     [IO.File]::WriteAllText($receipt,($state | ConvertTo-Json),$utf8)
     Write-Host "Prepared locally: $dir. No Git push or Workshop upload."
     return
@@ -221,6 +311,13 @@ if ($Action -in 'Preview','Prepare') {
 
 if ($syncHeader) { throw 'TAECore version does not match the changelog. Prepare again.' }
 $state = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
+if (!$state.PSObject.Properties['reviewCode'] -or !$state.PSObject.Properties['categories']) {
+    throw 'Preparation has no version review. Preview and prepare the complete update again.'
+}
+$review = ReviewVersion (CurrentVersion (PreviousLog $log)) $changes $state.categories
+if ($review.version -ne $version -or $review.code -cne $state.reviewCode) {
+    throw 'Version classification no longer matches. Review and prepare again.'
+}
 $package = Join-Path $state.dir 'The Ashen Enclave'
 $noteFile = Join-Path $state.dir 'notes.txt'
 if ($state.source -ne (SourceId) -or $state.version -ne "$version" -or $state.package -ne (PackageId $package) -or
