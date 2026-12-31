@@ -35,6 +35,12 @@ class CfgPatches {
 };
 
 class CfgFunctions {
+	// Centurios rejects swimmers before its canStart hooks run.
+	class CJETPACK {
+		class main {
+			class canStart { file = "TAEGear\Backpacks\functions\fn_centuriosCanStart.sqf"; };
+		};
+	};
 	// Replace only KND's Rancor callback; keep its fired dispatcher and repair events.
 	class knd {
 		class Functions {
@@ -44,6 +50,9 @@ class CfgFunctions {
 	class TAE {
 		class JetpackFuel {
 			file = "TAEGear\Backpacks\functions";
+			class centuriosNativeCanStart { file = "\cjetpack_main\functions\fn_canStart.sqf"; };
+			class centuriosWaterLaunchPos {};
+			class initCenturiosWaterLaunch { postInit = 1; };
 			class centuriosFuelCanAmount {};
 			class refuelCenturiosFromCan {};
 			class initCenturiosFuelCan { postInit = 1; };

@@ -2,6 +2,8 @@
 
 ## 1.3.6.18 - December 31, 2026
 
+- You can now launch a TAE jetpack while swimming at the surface. Move clear of boats and docks, then use your normal ignition key.
+- Water launches are solo only. Release anyone you're carrying, dragging or escorting before takeoff.
 - Added Clan Kell's Traditional armor and helmet to the specialization Gonk for eligible Kell members.
 - Added a Clan Kell helmet under Wearable Items in Eden and Zeus. Use it to equip the standard Kell set.
 - Moved Trimm's and Samantha's personal armor options from the Freelancer helmet to the Clan Kell helmet. Both sets remain owner-only.
