@@ -969,9 +969,12 @@ class CfgVehicles {
 			class HideAttachmentRepair: HideAttachmentRepair { displayName = ""; initPhase = 0; };
 		};
 	};
-	class Plane_Fighter_03_base_F;
+	class Plane_Base_F;
+	class Plane_Fighter_03_base_F: Plane_Base_F {
+		class Components;
+	};
 	class 3AS_Vwing_base: Plane_Fighter_03_base_F {
-		class Components {
+		class Components: Components {
 			class SensorsManagerComponent {
 				class Components {
 					class ActiveRadarSensorComponent;
@@ -991,16 +994,17 @@ class CfgVehicles {
 		class TransportMagazines {};
 		class TransportBackpacks {};
 		class ACE_Cargo { class Cargo {}; };
-		weapons[] = {"mti_armoury_weapon_AA_Cannon", "ls_weapon_CMFlareLauncher", "Laserdesignator_pilotCamera"};
+		// Keep the pilot's countermeasures last, as on the Delta-7 and Z-98.
+		weapons[] = {"mti_armoury_weapon_AA_Cannon", "Laserdesignator_pilotCamera", "ls_weapon_CMFlareLauncher"};
 		magazines[] = {
 			"mti_armoury_mag_AA_Cannon_Mag",
 			"mti_armoury_mag_AA_Cannon_Mag",
+			"Laserbatteries",
 			"ls_mag_240Rnd_CMFlareChaff_purple",
 			"ls_mag_240Rnd_CMFlareChaff_purple",
 			"ls_mag_240Rnd_CMFlareChaff_purple",
 			"ls_mag_240Rnd_CMFlareChaff_purple",
-			"ls_mag_240Rnd_CMFlareChaff_purple",
-			"Laserbatteries"
+			"ls_mag_240Rnd_CMFlareChaff_purple"
 		};
 		class Components: Components {
 			class SensorsManagerComponent: SensorsManagerComponent {
@@ -1181,7 +1185,6 @@ class CfgVehicles {
 		};
 	};
 	class ls_vehicle_z98;
-	class Plane_Base_F;
 	class 3AS_Delta7_Base_F: Plane_Base_F {
 		class Components;
 		class TextureSources;
