@@ -4,7 +4,7 @@ class CfgPatches {
 	class TAEGear_Backpacks {
 		addonRootClass = "TAEGear";
 		requiredVersion = 1.60;
-		requiredAddons[] = { "jen_jetpacks_core", "jen_jetpacks_compat_ace", "cjetpack_main", "ace_interact_menu", "knd_jetpacks", "knd_rotarycanon", "knd_gadgets_core", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
+		requiredAddons[] = { "jen_jetpacks_core", "jen_jetpacks_compat_ace", "cjetpack_main", "ace_interact_menu", "knd_jetpacks", "knd_rotary", "knd_gadgets_core", "tgf_backpacks", "JLTS_optionals_TFARBeta_compat", "IDA_Ammo", "3AS_Weapons", "JLTS_weapons_DW32S" };
 		units[] = { 
 			"tae_jetpack_Z6",
 			"tae_jetpack_z12",
@@ -260,7 +260,7 @@ class CfgVehicles {
 	class tae_jetpack : Bag_Base {
 		scope = 1;
 		displayName = "TAE base";
-		picture = "\knd_jetpacks\data\JT12_icon_co.paa";
+		picture = "\y\knd\addons\jetpacks\tx\JT12_icon_co.paa";
 		maximumload = 250;
 		mass = 60;
 		jen_jetpacks_core_isJetpack = 0;
@@ -275,18 +275,18 @@ class CfgVehicles {
 	class tae_jetpack_JT13 : tae_jetpack_centurios_base {
 		displayName = "JT-13 Jetpack";
 		scope = 2;
-		picture = "\knd_jetpacks\data\JT13_icon_co.paa";
+		picture = "\y\knd\addons\jetpacks\tx\jt13\JT13_icon_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_jetpacks\data\jt13\jt13.p3d";
+		model = "\y\knd\addons\jetpacks\data\JT13.p3d";
 		hiddenselections[] = {"camo1"};
-		hiddenselectionstextures[] = {"knd_jetpacks\data\jt13\camo1_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\jt13\camo1_co.paa"};
 	};
 	class tae_jetpack_JT13_LR : tae_jetpack_JT13 {
 		displayName = "JT-13 LR Jetpack";
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_jetpacks\data\jt13RTO\jt13RTO.p3d";
+		model = "\y\knd\addons\jetpacks\data\JT13RTO.p3d";
 		hiddenselections[] = {"camo1"};
-		hiddenselectionstextures[] = {"knd_jetpacks\data\jt13RTO\camo1_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\jt13RTO\camo1_co.paa"};
 		tf_dialog = "JLTS_clone_rto_radio_dialog";
 		tf_dialogUpdate = "call TFAR_fnc_updateLRDialogToChannel;";
 		tf_encryptionCode = "tf_independent_radio_code";
@@ -297,21 +297,21 @@ class CfgVehicles {
 	class tae_jetpack_JT12 : tae_jetpack_centurios_base {
 		displayName = "JT-12 Jetpack";
 		scope = 2;
-		picture = "\knd_jetpacks\data\JT12_icon_co.paa";
+		picture = "\y\knd\addons\jetpacks\tx\JT12_icon_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_jetpacks\data\jt12\jt12.p3d";
+		model = "\y\knd\addons\jetpacks\data\JT12.p3d";
 		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
 		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, 0};
 		CJETPACK_nozzleOffsetRight[] = {0.03, 0, 0};
 		hiddenselections[] = {"rocket","pack"};
-		hiddenselectionstextures[] = {"\knd_jetpacks\data\jt12\rocket_co.paa","\knd_jetpacks\data\jt12\pack_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa","\y\knd\addons\jetpacks\tx\jt12\pack_co.paa"};
 	};
 	class tae_jetpack_JT12_LR : tae_jetpack_JT12 {
 		displayName = "JT-12 LR Jetpack";
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_jetpacks\data\jt12RTO\jt12RTO.p3d";
+		model = "\y\knd\addons\jetpacks\data\JT12RTO.p3d";
 		hiddenselections[] = {"rocket","pack"};
-		hiddenselectionstextures[] = {"\knd_jetpacks\data\jt12\rocket_co.paa","\knd_jetpacks\data\jt12RTO\pack_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa","\y\knd\addons\jetpacks\tx\jt12RTO\pack_co.paa"};
 		tf_dialog = "JLTS_clone_rto_radio_dialog";
 		tf_dialogUpdate = "call TFAR_fnc_updateLRDialogToChannel;";
 		tf_encryptionCode = "tf_independent_radio_code";
@@ -322,14 +322,14 @@ class CfgVehicles {
 	class tae_jetpack_MSEJT4 : tae_jetpack_centurios_base {
 		displayName = "MS-EJT4 Jetpack";
 		scope = 2;
-		picture = "\knd_rotary\data\backpack_picture_co.paa";
+		picture = "\y\knd\addons\rotary\data\backpack_picture_co.paa";
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_rotary\backpack\knd_rotarybackpack.p3d";
+		model = "\y\knd\addons\rotary\backpack\knd_rotarybackpack.p3d";
 		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, 0.07};
 		CJETPACK_nozzleOffsetRight[] = {0.03, 0, 0.07};
 		hiddenselections[] = {"camo1","camo2"};
 		hiddenselectionstextures[] = {
-			"\knd_rotary\backpack\rotarybackpack_co.paa",
+			"\y\knd\addons\rotary\backpack\rotarybackpack_co.paa",
 			""
 		};
 	};
@@ -346,35 +346,35 @@ class CfgVehicles {
 		displayName = "Z-6 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
-		model = "knd_jetpacks\data\z6\z6_final.p3d";
+		model = "\y\knd\addons\jetpacks\data\Z6.p3d";
 		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
 		CJETPACK_nozzleOffsetLeft[] = {-0.11, 0, 0.02};
 		CJETPACK_nozzleOffsetRight[] = {0.11, 0, 0.02};
 		hiddenselections[] = {"rocket","pack"};
-		hiddenselectionstextures[] = {"knd_jetpacks\data\Z6\Rocket_co.paa","knd_jetpacks\data\Z6\pack_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\Z6\Rocket_co.paa","\y\knd\addons\jetpacks\tx\Z6\pack_co.paa"};
 		knd_isRocketJetpack = 1;
 	};
 	class tae_jetpack_z12 : tae_jetpack_centurios_base {
 		displayName = "Z-12 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
-		model = "knd_jetpacks\data\z12\pack.p3d";
+		model = "\y\knd\addons\jetpacks\data\Z12.p3d";
 		CJETPACK_nozzlePoints[] = {"effect_left", "effect_right"};
 		CJETPACK_nozzleOffsetLeft[] = {-0.03, 0, -0.05};
 		CJETPACK_nozzleOffsetRight[] = {0.03, 0, -0.05};
 		hiddenselections[] = {"rocket","pack"};
-		hiddenselectionstextures[] = {"knd_jetpacks\data\Z12\Rocket_co.paa","knd_jetpacks\data\Z12\pack_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\Z12\Rocket_co.paa","\y\knd\addons\jetpacks\tx\Z12\pack_co.paa"};
 		knd_isRocketJetpack = 1;
 	};
 	class tae_jetpack_Z4 : tae_jetpack_centurios_base {
 		displayName = "Z-4 Jetpack";
 		scope = 2;
 		author = "Kandosii Mod Devs and Edonn";
-		model = "\knd_jetpacks\data\PV\pissviszla.p3d";
+		model = "\y\knd\addons\jetpacks\data\Z4.p3d";
 		CJETPACK_nozzleOffsetLeft[] = {-0.10, 0, -0.10};
 		CJETPACK_nozzleOffsetRight[] = {0.10, 0, -0.10};
 		hiddenselections[] = {"rocket","pack"};
-		hiddenselectionstextures[] = {"\knd_jetpacks\data\PV\rocket_co.paa","\knd_jetpacks\data\PV\pack_co.paa"};
+		hiddenselectionstextures[] = {"\y\knd\addons\jetpacks\tx\z4\rocket_co.paa","\y\knd\addons\jetpacks\tx\z4\pack_co.paa"};
 		knd_isRocketJetpack = 1;
 	};
 	
@@ -554,7 +554,7 @@ class CfgVehicles {
 		displayName = "Andora's JT-12 Jetpack";
 		descriptionShort = "Andora's JT-12 Jetpack";
 		hiddenSelectionsTextures[] = {
-			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa",
 			"TAEGear\data\Andora\JT12_Pack_co.paa"
 		};
 	};
@@ -564,7 +564,7 @@ class CfgVehicles {
 		displayName = "Andora's JT-12 Jetpack LR";
 		descriptionShort = "Andora's JT-12 Jetpack LR";
 		hiddenSelectionsTextures[] = {
-			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa",
 			"TAEGear\data\Andora\JT12_RTO_Pack_co.paa"
 		};
 	};
@@ -574,7 +574,7 @@ class CfgVehicles {
 		displayName = "Stasik's JT-12 Jetpack";
 		descriptionShort = "Stasik's JT-12 Jetpack";
 		hiddenselectionstextures[] = {
-			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa",
 			"TAEGear\data\Stasik\JT12_Pack_Stasik_co.paa"
 		};
 	};
@@ -584,7 +584,7 @@ class CfgVehicles {
 		displayName = "Stasik's JT-12 Jetpack LR";
 		descriptionShort = "Stasik's JT-12 Jetpack LR";
 		hiddenselectionstextures[] = {
-			"\knd_jetpacks\data\jt12\rocket_co.paa",
+			"\y\knd\addons\jetpacks\tx\jt12\rocket_co.paa",
 			"TAEGear\data\Stasik\JT12_RTO_Pack_Stasik_co.paa"
 		};
 	};

@@ -1,7 +1,6 @@
 class CfgPatches {
     class TAEDrones_ReconCompat {
-        // KND's current knd_vehicles_drones.pbo literally declares CfgPatches/COMPONENT.
-        requiredAddons[] = {"TAEDrones", "knd_vehicles_core", "COMPONENT"};
+        requiredAddons[] = {"TAEDrones", "knd_vehicles_core", "knd_vehicles_drones"};
         skipWhenMissingDependencies = 1;
         units[] = {};
         weapons[] = {};

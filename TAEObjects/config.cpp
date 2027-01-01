@@ -237,7 +237,7 @@ class CfgWeapons {
 	class knd_medical_supplybox_more_bandages;
 	class knd_medical_supplybox_more_bacta;
 	class TAE_BactaPatch_Box: knd_medical_supplybox_more_bandages {
-		picture = "\knd_medical\tex\supplybox\more_bacta_icon_co.paa";
+		picture = "\y\knd\addons\medical\tx\supplybox\more_bacta_icon_co.paa";
 		displayName = "Box of Bacta Patches (10)";
 		descriptionShort = "Contains 10 MTI Bacta Patches. Unpacks automatically when taken.";
 	};
@@ -1175,10 +1175,10 @@ class CfgVehicles {
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
 		side = 3;
 		armor = 4000;
-		model = "\knd_crates\cratemodel\NewCrate.p3d";
+		model = "\y\knd\addons\crates\cratemodel\NewCrate.p3d";
 		hiddenSelections[] = {"camo1"};
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\ammo\camo1_co.paa"};
-		editorPreview = "\knd_crates\tex\crates\thumbnail.paa";
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\ammo\camo1_co.paa"};
+		editorPreview = "\y\knd\addons\crates\tx\crates\thumbnail.paa";
 
 		ace_dragging_canCarry = 0;
 		ace_dragging_canDrag = 1;
@@ -1219,10 +1219,10 @@ class CfgVehicles {
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
 		side = 3;
 		armor = 4000;
-		model = "\knd_crates\cratemodel\NewCrate.p3d";
+		model = "\y\knd\addons\crates\cratemodel\NewCrate.p3d";
 		hiddenSelections[] = {"camo1"};
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\demo\camo1_co.paa"};
-		editorPreview = "\knd_crates\tex\crates\thumbnail.paa";
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\demo\camo1_co.paa"};
+		editorPreview = "\y\knd\addons\crates\tx\crates\thumbnail.paa";
 
 		ace_dragging_canCarry = 0;
 		ace_dragging_canDrag = 1;
@@ -1264,10 +1264,10 @@ class CfgVehicles {
 		editorSubcategory = "TAE_EdSubcat_HouseKarr_Supplies";
 		side = 3;
 		armor = 4000;
-		model = "\knd_crates\cratemodel\NewCrate.p3d";
+		model = "\y\knd\addons\crates\cratemodel\NewCrate.p3d";
 		hiddenSelections[] = {"camo1"};
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\medical\camo1_co.paa"};
-		editorPreview = "\knd_crates\tex\crates\thumbnail.paa";
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\medical\camo1_co.paa"};
+		editorPreview = "\y\knd\addons\crates\tx\crates\thumbnail.paa";
 
 		ace_dragging_canCarry = 0;
 		ace_dragging_canDrag = 1;
@@ -1312,17 +1312,17 @@ class CfgVehicles {
 	};
 	class TAE_AT_Crate: TAE_Ammo_Crate {
 		displayName = "Anti-Tank Crate";
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\at\camo1_co.paa"};
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\at\camo1_co.paa"};
 		class TransportItems {};
 	};
 	class TAE_GL_Crate: TAE_Ammo_Crate {
 		displayName = "GL Ammo Case";
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\gadgets\camo1_co.paa"};
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\gadgets\camo1_co.paa"};
 		class TransportItems {};
 	};
 	class TAE_Mortar_Crate: TAE_Ammo_Crate {
 		displayName = "Mortar Crate";
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\mortar\camo1_co.paa"};
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\mortar\camo1_co.paa"};
 		class TransportItems {};
 		class TransportWeapons {
 			TAE_CARGO(_xx_knd_Mortar_carry, weapon, "knd_Mortar_carry", 2)
@@ -1334,7 +1334,7 @@ class CfgVehicles {
 	};
 	class TAE_JetpackFuel_Crate: TAE_Ammo_Crate {
 		displayName = "Jetpack Fuel Crate";
-		hiddenSelectionsTextures[] = {"\knd_crates\tex\crates\jetpack\camo1_co.paa"};
+		hiddenSelectionsTextures[] = {"\y\knd\addons\crates\tx\crates\jetpack\camo1_co.paa"};
 		class TransportItems {
 			TAE_CARGO(_xx_knd_jetpacks_fuelCan, name, "knd_jetpacks_fuelCan", 50)
 		};

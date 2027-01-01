@@ -12,7 +12,7 @@ TAE_updateRancorCable = {
     if !(_pack isKindOf "tae_jetpack_MSEJT4") exitWith {};
 
     TAE_rancorCablePack = _pack;
-    private _texture = ["", "knd_rotary\backpack\rotarybackpack_co.paa"] select (primaryWeapon _unit == "knd_rotary");
+    private _texture = ["", "\y\knd\addons\rotary\backpack\rotarybackpack_co.paa"] select (primaryWeapon _unit == "knd_rotary");
     if ((getObjectTextures _pack param [1, ""]) != _texture) then {
         _pack setObjectTextureGlobal [1, _texture];
     };

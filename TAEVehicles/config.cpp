@@ -36,7 +36,9 @@ class CfgPatches {
 			"3AS_Rebel_Armor_PX10",
 			"ace_cargo",
 			"ace_missileguidance",
-			"KND_Komrk",
+			"knd_astromechs",
+			"knd_gadgets_core",
+			"knd_vehicles_komrk",
 			"knd_vehicles_skycat",
 			"knd_vehicles_imperial",
 			"JMSLLTE_vehgr_LIUV",
@@ -1461,17 +1463,17 @@ class CfgVehicles {
 
 		hiddenSelectionsTextures[] = {
 			"TAEVehicles\data\komrk\base_fore_co.paa",
-			"knd_astromechs\tx\newrepublic\chassis\chassis_co.paa",
+			"\y\knd\addons\astromechs\tx\newrepublic\chassis\chassis_co.paa",
 			"",
 			"",
 			"",
 			"",
 			"",
-			"knd_astromechs\tx\newrepublic\e7\e7_co.paa",
-			"knd_astromechs\tx\bb2\camo1_co.paa",
+			"\y\knd\addons\astromechs\tx\newrepublic\e7\e7_co.paa",
+			"\y\knd\addons\astromechs\tx\bb2\camo1_co.paa",
 			"",
-			"knd_astromechs\tx\bb2\camo3_co.paa",
-			"knd_astromechs\tx\bb2\bb2_co.paa",
+			"\y\knd\addons\astromechs\tx\bb2\camo3_co.paa",
+			"\y\knd\addons\astromechs\tx\bb2\bb2_co.paa",
 			"",
 			"",
 			"",
@@ -1486,17 +1488,17 @@ class CfgVehicles {
 				author = "House Kandosii and Hondo";
 				textures[] = {
 					"TAEVehicles\data\komrk\base_fore_co.paa",
-					"knd_astromechs\tx\newrepublic\chassis\chassis_co.paa",
+					"\y\knd\addons\astromechs\tx\newrepublic\chassis\chassis_co.paa",
 					"",
 					"",
 					"",
 					"",
 					"",
-					"knd_astromechs\tx\newrepublic\e7\e7_co.paa",
-					"knd_astromechs\tx\bb2\camo1_co.paa",
+					"\y\knd\addons\astromechs\tx\newrepublic\e7\e7_co.paa",
+					"\y\knd\addons\astromechs\tx\bb2\camo1_co.paa",
 					"",
-					"knd_astromechs\tx\bb2\camo3_co.paa",
-					"knd_astromechs\tx\bb2\bb2_co.paa",
+					"\y\knd\addons\astromechs\tx\bb2\camo3_co.paa",
+					"\y\knd\addons\astromechs\tx\bb2\bb2_co.paa",
 					"",
 					"",
 					"",
@@ -1516,7 +1518,7 @@ class CfgVehicles {
 			class TransportCountermeasuresComponent {};
 
 			class TransportPylonsComponent {
-				UIPicture = "\knd_vehicles_komrk\tx\3den_CA.paa";
+				UIPicture = "\y\knd\addons\vehicles_komrk\tx\3den_CA.paa";
 
 				class pylons {
 					class pylon1 {
@@ -1781,7 +1783,7 @@ class CfgVehicles {
 			class throwPeopleOut: CloseDoor {
 				displayName = "Eject Passengers";
 				condition = "((player == currentPilot this) AND (alive this) AND ((this animationSourcePhase ""bay.1"") isEqualTo 1) AND ((this animationSourcePhase ""pylonIsEmpty.1"") isEqualTo 1))";
-				statement = "this call knd_fnc_ejectCargoBay; ['knd_komrk_bay',[this,false]] call CBA_fnc_globalEvent;";
+				statement = "this call knd_gadgets_core_fnc_ejectCargoBay; ['knd_komrk_bay',[this,false]] call CBA_fnc_globalEvent;";
 			};
 		};
 		class ace_cargo {
@@ -1839,11 +1841,11 @@ class CfgVehicles {
 			class TAE_JetpackFuel_Crate { numberOf = 1; };
 		};
 		hiddenSelectionsTextures[] = {
-			"\knd_vehicles_skycat\tex\yellow\camo1_co.paa",
-			"\knd_vehicles_skycat\tex\yellow\camo2_co.paa",
-			"\knd_vehicles_skycat\tex\camo3_co.paa",
-			"\knd_vehicles_skycat\tex\camo4_co.paa",
-			"\knd_vehicles_skycat\tex\engines_co.paa"
+			"\y\knd\addons\vehicles_skycat\tx\yellow\camo1_co.paa",
+			"\y\knd\addons\vehicles_skycat\tx\yellow\camo2_co.paa",
+			"\y\knd\addons\vehicles_skycat\tx\camo3_co.paa",
+			"\y\knd\addons\vehicles_skycat\tx\camo4_co.paa",
+			"\y\knd\addons\vehicles_skycat\tx\engines_co.paa"
 		};
 		textureList[] = {"yellow", 1};
 		class TransportItems {
@@ -1903,7 +1905,7 @@ class CfgVehicles {
 			class TransportCountermeasuresComponent {};
 
 			class TransportPylonsComponent {
-				UIPicture = "\knd_vehicles_skycat\tex\pylons_ca.paa";
+				UIPicture = "\y\knd\addons\vehicles_skycat\tx\pylons_ca.paa";
 
 				class pylons {
 					class pylon1 {

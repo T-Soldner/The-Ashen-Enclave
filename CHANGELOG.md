@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6.19 - January 1, 2027
+
+- Fixed startup warnings about missing House Kandosii addons.
+- Restored jetpack models and textures, including the cable between the Rancor and MS-EJT4.
+- Restored Skycat and astromech textures, fixed loadout previews for the Skycat and Kom'rk, and restored Kom'rk passenger ejection.
+- Restored supply crate models, textures and previews, along with the bacta icon.
+- Fixed the DSH-1 Probe Droid so it deploys 1.5 seconds after release instead of when primed. Unsafe throws return the probe if you have room.
+
 ## 1.3.6.18 - December 31, 2026
 
 - You can now launch a TAE jetpack while swimming at the surface. Move clear of boats and docks, then use your normal ignition key.
